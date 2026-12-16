@@ -67,6 +67,11 @@ impl Machine {
             self.status = match self.execute_next() {
                 Ok(Outcome::Continue) => Status::Ready,
                 Ok(Outcome::Return) => Status::Finished,
+                // Nenhuma chamada é atendida ainda. O número vem em `X16`.
+                Ok(Outcome::Syscall) => Status::Failed(EmuError::UnknownSyscall {
+                    number: self.cpu.x(16),
+                    pc: self.cpu.pc.wrapping_sub(4),
+                }),
                 Err(error) => Status::Failed(error),
             };
         }

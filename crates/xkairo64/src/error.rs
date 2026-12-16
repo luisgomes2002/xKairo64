@@ -11,6 +11,8 @@ pub enum EmuError {
     MemoryAccess { address: u64, size: u8, pc: u64 },
     ReadOnlyWrite { address: u64, pc: u64 },
     MisalignedSp { sp: u64, pc: u64 },
+    Breakpoint { pc: u64 },
+    UnknownSyscall { number: u64, pc: u64 },
 }
 
 impl fmt::Display for EmuError {
@@ -38,6 +40,10 @@ impl fmt::Display for EmuError {
                 f,
                 "write to read-only program memory at 0x{address:016x} (PC 0x{pc:016x})"
             ),
+            EmuError::Breakpoint { pc } => write!(f, "breakpoint at 0x{pc:016x}"),
+            EmuError::UnknownSyscall { number, pc } => {
+                write!(f, "unknown system call {number} at 0x{pc:016x}")
+            }
             EmuError::MisalignedSp { sp, pc } => write!(
                 f,
                 "SP not aligned to 16 bytes: 0x{sp:016x} (PC 0x{pc:016x})"

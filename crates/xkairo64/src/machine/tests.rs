@@ -436,3 +436,18 @@ fn reset_restores_data() {
         machine.reset();
     }
 }
+
+#[test]
+fn unknown_system_call_is_reported() {
+    // MOVZ X16, #999 / SVC #0x80
+    let mut machine = machine(&[0xD280_7CF0, 0xD400_1001]);
+    let error = EmuError::UnknownSyscall {
+        number: 999,
+        pc: 0x10004,
+    };
+    assert_eq!(*machine.run(), failed(error));
+    assert_eq!(
+        error.to_string(),
+        "unknown system call 999 at 0x0000000000010004"
+    );
+}

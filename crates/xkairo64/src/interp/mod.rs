@@ -13,6 +13,8 @@ pub enum Outcome {
     Continue,
     /// Um `RET` voltou para quem chamou o programa.
     Return,
+    /// O programa pediu um serviço ao sistema; o `PC` já passou do `SVC`.
+    Syscall,
 }
 
 /// Executa uma instrução e atualiza o `PC`.
@@ -90,6 +92,14 @@ pub fn execute(
             rn,
             address,
         } => memory::load_store(cpu, memory, access, size, &[rt, rt2], rn, address)?,
+        Instruction::LoadLiteral {
+            access,
+            size,
+            rt,
+            offset,
+        } => memory::load_literal(cpu, memory, access, size, rt, offset)?,
+        Instruction::Svc => outcome = Outcome::Syscall,
+        Instruction::Brk { .. } => return Err(EmuError::Breakpoint { pc }),
         Instruction::CondSelect {
             kind,
             width,

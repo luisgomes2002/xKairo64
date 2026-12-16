@@ -84,6 +84,19 @@ fn sign_extend(value: u64, size: usize) -> u64 {
     ((value << unused) as i64 >> unused) as u64
 }
 
+/// Carga de um endereço relativo à própria instrução.
+pub(super) fn load_literal(
+    cpu: &mut Cpu,
+    memory: &mut Memory,
+    access: Access,
+    size: u8,
+    rt: u8,
+    offset: i64,
+) -> Result<(), EmuError> {
+    let target = cpu.pc.wrapping_add_signed(offset);
+    transfer(cpu, memory, access, usize::from(size), &[rt], target)
+}
+
 pub(super) fn load_store(
     cpu: &mut Cpu,
     memory: &mut Memory,

@@ -219,6 +219,18 @@ pub enum Instruction {
         bit: u8,
         offset: i64,
     },
+    /// `SVC #0x80`, a chamada de sistema do iOS.
+    Svc,
+    Brk {
+        imm: u16,
+    },
+    /// `LDR` e `LDRSW` de um endereço relativo ao `PC`.
+    LoadLiteral {
+        access: Access,
+        size: u8,
+        rt: u8,
+        offset: i64,
+    },
     Ret {
         rn: u8,
     },

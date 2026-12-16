@@ -6,6 +6,7 @@ mod cond;
 mod data;
 mod display;
 mod memory;
+mod system;
 mod types;
 
 use bitmask::decode_bit_mask;
@@ -21,6 +22,7 @@ pub fn decode(word: u32) -> Option<Instruction> {
     data::decode(word)
         .or_else(|| branch::decode(word))
         .or_else(|| memory::decode(word))
+        .or_else(|| system::decode(word))
 }
 
 fn register(word: u32, low_bit: u32) -> u8 {

@@ -34,16 +34,32 @@ The `-O0` files are the same C sources built without optimization.
 - Integer arithmetic, logic, shifts, bit fields, multiplication and division.
 - Flags, conditional branches and conditional select.
 - Function calls and returns.
-- Loads and stores of 1, 2, 4 and 8 bytes, including register pairs.
+- Loads and stores of 1, 2, 4 and 8 bytes, including register pairs and PC-relative (literal) loads.
+- `BRK`, which stops the program. `SVC #0x80`, the iOS system call, is decoded, but no call is served yet.
 
-Not supported yet: floating point and SIMD, atomics, system calls, writable global variables and Mach-O files. An unsupported instruction stops the program with its address and bytes.
+Not supported yet: floating point and SIMD, atomics, system calls, writable global variables and Mach-O files (recognized and refused). An unsupported instruction stops the program with its address and bytes.
 
 ## Memory
+
+A loader turns the file into a list of segments, each with its own permissions; every access is checked against them. For a program with no header:
 
 | Region | Addresses | Access |
 | --- | --- | --- |
 | Program | from `0x10000` | read only |
 | Stack, 1 MiB | `0x7FF00000` to `0x80000000` | read and write |
+
+## Code layout
+
+| Module in `crates/xkairo64/src` | What it holds |
+| --- | --- |
+| `decode/` | 32 bits to an `Instruction`, and its assembly text |
+| `interp/` | runs an `Instruction` on the CPU |
+| `memory/` | mapped regions and permissions |
+| `loader/` | file bytes to a loadable image |
+| `machine/` | fetch, decode, execute loop and program listing |
+| `host/` | what talks to the operating system |
+
+The debugger window is a separate package, `crates/xkairo64-gui`.
 
 ## Requirements on Windows
 

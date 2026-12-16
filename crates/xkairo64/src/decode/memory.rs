@@ -15,7 +15,27 @@ pub(super) fn decode(word: u32) -> Option<Instruction> {
     if word & 0x3E00_0000 == 0x2800_0000 {
         return pair(word);
     }
+    if word & 0x3F00_0000 == 0x1800_0000 {
+        return literal(word);
+    }
     None
+}
+
+/// `LDR` e `LDRSW` de literal: o deslocamento é contado em palavras, a partir do `PC`.
+fn literal(word: u32) -> Option<Instruction> {
+    let (access, size) = match field(word, 30, 2) {
+        0 => (Access::Load, 4),
+        1 => (Access::Load, 8),
+        2 => (Access::LoadSigned(Width::X), 4),
+        // `PRFM`, que não é suportada.
+        _ => return None,
+    };
+    Some(Instruction::LoadLiteral {
+        access,
+        size,
+        rt: register(word, 0),
+        offset: signed(field(word, 5, 19), 19) * 4,
+    })
 }
 
 /// Os modos que dividem a mesma codificação: sem escala, pré, pós e registrador.

@@ -2,6 +2,8 @@
 
 mod alu;
 mod branch;
+mod memory;
+mod system;
 
 use super::*;
 use crate::cpu::Cpu;

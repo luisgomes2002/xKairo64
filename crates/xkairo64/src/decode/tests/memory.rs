@@ -77,3 +77,22 @@ fn rejects_unpredictable_and_unsupported_accesses() {
         assert_eq!(decode(word), None, "{word:#010x}");
     }
 }
+
+#[test]
+fn decodes_literal_loads() {
+    assert_texts(&[
+        (0x5801_FF41 /* ldr x1, .+0x3fe8 */, "LDR X1, +16360"),
+        (0x18FF_FFE0 /* ldr w0, .-4 */, "LDR W0, -4"),
+        (0x9800_0042 /* ldrsw x2, .+8 */, "LDRSW X2, +8"),
+    ]);
+}
+
+#[test]
+fn rejects_unsupported_literal_loads() {
+    for word in [
+        0xD800_0040, /* prfm pldl1keep, .+8 */
+        0x1C00_0040, /* ldr s0, .+8 */
+    ] {
+        assert_eq!(decode(word), None, "{word:#010x}");
+    }
+}

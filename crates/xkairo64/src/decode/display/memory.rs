@@ -82,3 +82,18 @@ pub(super) fn pair(
     write!(f, "{op} {rt}, {rt2}, ")?;
     memory_operand(f, rn, address)
 }
+
+pub(super) fn load_literal(
+    f: &mut fmt::Formatter<'_>,
+    access: Access,
+    size: u8,
+    rt: u8,
+    offset: i64,
+) -> fmt::Result {
+    let (op, width) = match access {
+        Access::LoadSigned(width) => ("LDRSW", width),
+        _ if size == 8 => ("LDR", Width::X),
+        _ => ("LDR", Width::W),
+    };
+    write!(f, "{op} {}, {offset:+}", name(width, rt, Reg31::Zero))
+}
