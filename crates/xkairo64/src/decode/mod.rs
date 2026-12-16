@@ -4,6 +4,8 @@ mod branch;
 mod data;
 mod display;
 
+use crate::cpu::Flags;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Width {
     W,
@@ -74,6 +76,79 @@ pub enum MoveKind {
     Movk,
 }
 
+/// Condição de um desvio ou escolha, na ordem da codificação.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cond {
+    Eq,
+    Ne,
+    Cs,
+    Cc,
+    Mi,
+    Pl,
+    Vs,
+    Vc,
+    Hi,
+    Ls,
+    Ge,
+    Lt,
+    Gt,
+    Le,
+    Al,
+    Nv,
+}
+
+impl Cond {
+    pub fn from_code(code: u32) -> Self {
+        const ALL: [Cond; 16] = [
+            Cond::Eq,
+            Cond::Ne,
+            Cond::Cs,
+            Cond::Cc,
+            Cond::Mi,
+            Cond::Pl,
+            Cond::Vs,
+            Cond::Vc,
+            Cond::Hi,
+            Cond::Ls,
+            Cond::Ge,
+            Cond::Lt,
+            Cond::Gt,
+            Cond::Le,
+            Cond::Al,
+            Cond::Nv,
+        ];
+        ALL[(code & 0xF) as usize]
+    }
+
+    pub fn holds(self, flags: Flags) -> bool {
+        let code = self as u8;
+        // Os códigos vêm em pares: o ímpar nega o par, menos `NV`, que vale como `AL`.
+        let base = match code >> 1 {
+            0 => flags.z,
+            1 => flags.c,
+            2 => flags.n,
+            3 => flags.v,
+            4 => flags.c && !flags.z,
+            5 => flags.n == flags.v,
+            6 => flags.n == flags.v && !flags.z,
+            _ => true,
+        };
+        if code & 1 == 1 && self != Cond::Nv {
+            !base
+        } else {
+            base
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectKind {
+    Csel,
+    Csinc,
+    Csinv,
+    Csneg,
+}
+
 /// O mesmo `enum` é consumido pelo interpretador e, depois, pelo JIT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instruction {
@@ -92,7 +167,31 @@ pub enum Instruction {
         rn: u8,
         operand: Operand,
     },
+    CondSelect {
+        kind: SelectKind,
+        width: Width,
+        rd: u8,
+        rn: u8,
+        rm: u8,
+        cond: Cond,
+    },
     B {
+        offset: i64,
+    },
+    BCond {
+        cond: Cond,
+        offset: i64,
+    },
+    Cbz {
+        nonzero: bool,
+        width: Width,
+        rt: u8,
+        offset: i64,
+    },
+    Tbz {
+        nonzero: bool,
+        rt: u8,
+        bit: u8,
         offset: i64,
     },
     Ret {
@@ -129,71 +228,4 @@ fn signed(value: u32, len: u32) -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn text(word: u32) -> Option<String> {
-        decode(word).map(|instruction| instruction.to_string())
-    }
-
-    // As palavras deste módulo foram conferidas com o `aarch64-linux-gnu-as`.
-    fn assert_texts(cases: &[(u32, &str)]) {
-        for &(word, expected) in cases {
-            assert_eq!(text(word).as_deref(), Some(expected), "{word:#010x}");
-        }
-    }
-
-    #[test]
-    fn decodes_known_words() {
-        assert_texts(&[
-            (0xD280_0040, "MOVZ X0, #2"),
-            (0xD280_0061, "MOVZ X1, #3"),
-            (0x5280_0020, "MOVZ W0, #1"),
-            (0xD2A0_0020, "MOVZ X0, #1, LSL #16"),
-            (0x8B01_0000, "ADD X0, X0, X1"),
-            (0xCB02_0020, "SUB X0, X1, X2"),
-            (0x4B43_1041, "SUB W1, W2, W3, LSR #4"),
-            (0x9100_0420, "ADD X0, X1, #1"),
-            (0x9140_0420, "ADD X0, X1, #1, LSL #12"),
-            (0xD100_43FF, "SUB SP, SP, #16"),
-            (0x1400_0002, "B +8"),
-            (0x17FF_FFFF, "B -4"),
-            (0xD65F_03C0, "RET"),
-            (0xD65F_00A0, "RET X5"),
-        ]);
-    }
-
-    #[test]
-    fn decodes_edge_forms() {
-        assert_texts(&[
-            (0xD2C0_0020, "MOVZ X0, #1, LSL #32"),
-            (0xD2E0_0020, "MOVZ X0, #1, LSL #48"),
-            (0x113F_FC3F, "ADD WSP, W1, #4095"),
-            (0x8B02_FC20, "ADD X0, X1, X2, LSL #63"),
-            (0x0B02_7C20, "ADD W0, W1, W2, LSL #31"),
-            (0x8B42_0020, "ADD X0, X1, X2, LSR #0"),
-            (0x1600_0000, "B -134217728"),
-            (0xD65F_03E0, "RET XZR"),
-        ]);
-    }
-
-    #[test]
-    fn rejects_reserved_and_unknown() {
-        let words = [
-            0x0000_0000,
-            0x52C0_0000, // MOVZ W com deslocamento 32 (reservado)
-            0x8BC0_0000, // ADD com deslocamento de tipo 3 (reservado)
-            0x0B00_8000, // ADD W deslocado em 32 (reservado)
-            0xAB01_0000, // ADDS
-            0x9400_0000, // BL
-            0x8B21_0000, // ADD com registrador estendido
-            0xF100_0000, // SUBS imediato
-            0xF280_0000, // MOVK
-            0x9280_0000, // MOVN
-            0xD61F_0000, // BR X0
-        ];
-        for word in words {
-            assert_eq!(decode(word), None, "{word:#010x}");
-        }
-    }
-}
+mod tests;

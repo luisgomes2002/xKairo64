@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use super::{AluOp, Extend, Instruction, MoveKind, Operand, ShiftKind, Width};
+use super::{AluOp, Cond, Extend, Instruction, MoveKind, Operand, SelectKind, ShiftKind, Width};
 
 /// Registrador 31 é `SP` ou `XZR` conforme a instrução.
 #[derive(Clone, Copy)]
@@ -65,6 +65,40 @@ impl fmt::Display for MoveKind {
             MoveKind::Movz => "MOVZ",
             MoveKind::Movn => "MOVN",
             MoveKind::Movk => "MOVK",
+        })
+    }
+}
+
+impl fmt::Display for Cond {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Cond::Eq => "EQ",
+            Cond::Ne => "NE",
+            Cond::Cs => "CS",
+            Cond::Cc => "CC",
+            Cond::Mi => "MI",
+            Cond::Pl => "PL",
+            Cond::Vs => "VS",
+            Cond::Vc => "VC",
+            Cond::Hi => "HI",
+            Cond::Ls => "LS",
+            Cond::Ge => "GE",
+            Cond::Lt => "LT",
+            Cond::Gt => "GT",
+            Cond::Le => "LE",
+            Cond::Al => "AL",
+            Cond::Nv => "NV",
+        })
+    }
+}
+
+impl fmt::Display for SelectKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            SelectKind::Csel => "CSEL",
+            SelectKind::Csinc => "CSINC",
+            SelectKind::Csinv => "CSINV",
+            SelectKind::Csneg => "CSNEG",
         })
     }
 }
@@ -136,7 +170,42 @@ impl fmt::Display for Instruction {
                 rn,
                 operand,
             } => add_sub(f, op, set_flags, width, [rd, rn], operand),
+            Instruction::CondSelect {
+                kind,
+                width,
+                rd,
+                rn,
+                rm,
+                cond,
+            } => {
+                let [rd, rn, rm] = [rd, rn, rm].map(|index| name(width, index, Reg31::Zero));
+                write!(f, "{kind} {rd}, {rn}, {rm}, {cond}")
+            }
             Instruction::B { offset } => write!(f, "B {offset:+}"),
+            Instruction::BCond { cond, offset } => write!(f, "B.{cond} {offset:+}"),
+            Instruction::Cbz {
+                nonzero,
+                width,
+                rt,
+                offset,
+            } => {
+                let op = if nonzero { "CBNZ" } else { "CBZ" };
+                write!(f, "{op} {}, {offset:+}", name(width, rt, Reg31::Zero))
+            }
+            Instruction::Tbz {
+                nonzero,
+                rt,
+                bit,
+                offset,
+            } => {
+                let op = if nonzero { "TBNZ" } else { "TBZ" };
+                let width = if bit < 32 { Width::W } else { Width::X };
+                write!(
+                    f,
+                    "{op} {}, #{bit}, {offset:+}",
+                    name(width, rt, Reg31::Zero)
+                )
+            }
             Instruction::Ret { rn: 30 } => f.write_str("RET"),
             Instruction::Ret { rn } => write!(f, "RET {}", name(Width::X, rn, Reg31::Zero)),
         }

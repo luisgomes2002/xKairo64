@@ -1,7 +1,7 @@
 //! Contas sobre os registradores.
 
-use crate::cpu::Cpu;
-use crate::decode::{AluOp, Extend, MoveKind, Operand, ShiftKind, Width};
+use crate::cpu::{Cpu, Flags};
+use crate::decode::{AluOp, Extend, MoveKind, Operand, SelectKind, ShiftKind, Width};
 
 pub(super) fn move_wide(
     cpu: &mut Cpu,
@@ -33,16 +33,59 @@ pub(super) fn add_sub(
     let uses_sp = !matches!(operand, Operand::Shifted { .. });
     let left = if uses_sp { cpu.x_or_sp(rn) } else { cpu.x(rn) };
     let right = value_of(cpu, width, operand);
-    // Em `W` o resultado é truncado na escrita, e os bits de cima dos operandos não o afetam.
-    let result = match op {
-        AluOp::Add => left.wrapping_add(right),
-        AluOp::Sub => left.wrapping_sub(right),
+    // Subtrair é somar o complemento com vai-um: assim `C` e `V` saem da mesma conta.
+    let (result, flags) = match op {
+        AluOp::Add => add_with_carry(width, left, right, false),
+        AluOp::Sub => add_with_carry(width, left, !right, true),
     };
+    if set_flags {
+        cpu.flags = flags;
+    }
     if uses_sp && !set_flags {
         cpu.set_x_or_sp(rd, width, result);
     } else {
         cpu.set_x(rd, width, result);
     }
+}
+
+fn add_with_carry(width: Width, left: u64, right: u64, carry: bool) -> (u64, Flags) {
+    let (left, right) = (left & width.mask(), right & width.mask());
+    let sum = u128::from(left) + u128::from(right) + u128::from(carry);
+    let result = sum as u64 & width.mask();
+    let flags = Flags {
+        n: negative(width, result),
+        z: result == 0,
+        c: sum > u128::from(width.mask()),
+        // Estouro com sinal: os operandos têm o mesmo sinal e o resultado, o outro.
+        v: negative(width, left) == negative(width, right)
+            && negative(width, result) != negative(width, left),
+    };
+    (result, flags)
+}
+
+fn negative(width: Width, value: u64) -> bool {
+    value >> (width.bits() - 1) & 1 == 1
+}
+
+pub(super) fn select(
+    cpu: &mut Cpu,
+    kind: SelectKind,
+    width: Width,
+    holds: bool,
+    [rd, rn, rm]: [u8; 3],
+) {
+    let other = cpu.x(rm);
+    let value = if holds {
+        cpu.x(rn)
+    } else {
+        match kind {
+            SelectKind::Csel => other,
+            SelectKind::Csinc => other.wrapping_add(1),
+            SelectKind::Csinv => !other,
+            SelectKind::Csneg => other.wrapping_neg(),
+        }
+    };
+    cpu.set_x(rd, width, value);
 }
 
 fn value_of(cpu: &Cpu, width: Width, operand: Operand) -> u64 {
