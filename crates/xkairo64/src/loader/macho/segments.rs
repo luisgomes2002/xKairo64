@@ -15,6 +15,9 @@ const MAX_SEGMENTS: usize = 16;
 const WRITE: u32 = 2;
 pub(super) const EXECUTE: u32 = 4;
 
+/// Dado que só é escrito pela correção dos ponteiros (`__DATA_CONST`).
+const READ_ONLY_AFTER_FIXUPS: u32 = 0x10;
+
 const HEADER_SIZE: u64 = 72;
 const SECTION_SIZE: u64 = 80;
 
@@ -26,6 +29,7 @@ pub(super) struct SegmentCommand {
     pub(super) file_offset: FileOffset,
     pub(super) file_size: u64,
     pub(super) protection: u32,
+    pub(super) flags: u32,
     /// Endereços da seção `__text`, se houver.
     pub(super) text: Option<Range<u64>>,
 }
@@ -53,6 +57,7 @@ pub(super) fn parse(command: Reader) -> Result<SegmentCommand, MachoError> {
         file_offset: FileOffset(command.u64_at(40)?),
         file_size: command.u64_at(48)?,
         protection: command.u32_at(60)?,
+        flags: command.u32_at(68)?,
         text,
     })
 }
@@ -101,7 +106,7 @@ fn check(file: Reader, command: &SegmentCommand) -> Result<Segment, MachoError> 
         address: command.address,
         size: command.size,
         data: data.to_vec(),
-        write: command.protection & WRITE != 0,
+        write: command.protection & WRITE != 0 && command.flags & READ_ONLY_AFTER_FIXUPS == 0,
         execute: command.protection & EXECUTE != 0,
     })
 }

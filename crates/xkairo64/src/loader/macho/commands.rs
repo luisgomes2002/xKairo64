@@ -8,7 +8,7 @@ pub(super) const SEGMENT_64: u32 = 0x19;
 pub(super) const ENCRYPTION_INFO_64: u32 = 0x2C;
 pub(super) const MAIN: u32 = 0x8000_0028;
 const DYLD_EXPORTS_TRIE: u32 = 0x8000_0033;
-const DYLD_CHAINED_FIXUPS: u32 = 0x8000_0034;
+pub(super) const DYLD_CHAINED_FIXUPS: u32 = 0x8000_0034;
 const RPATH: u32 = 0x8000_001C;
 /// O dyld não pode ignorar um comando com este bit.
 const REQUIRED: u32 = 0x8000_0000;
@@ -46,7 +46,7 @@ pub(super) fn check_other(number: u32) -> Result<(), MachoError> {
         // `LC_LOAD_DYLIB` e variações (fraca, reexportada, preguiçosa e para cima).
         0xC | 0x20 | 0x8000_0018 | 0x8000_001F | 0x8000_0023 => Err(MachoError::DynamicLibrary),
         0x22 | 0x8000_0022 => Err(MachoError::OldFixups),
-        DYLD_CHAINED_FIXUPS | DYLD_EXPORTS_TRIE | RPATH => Ok(()),
+        DYLD_EXPORTS_TRIE | RPATH => Ok(()),
         _ if number & REQUIRED != 0 => Err(MachoError::UnknownCommand { number }),
         _ => Ok(()),
     }

@@ -18,6 +18,9 @@ pub enum MachoError {
     TooManySegments,
     NoEntry,
     BadEntry,
+    Bind,
+    BadFixups,
+    UnsupportedPointerFormat { format: u16 },
 }
 
 impl fmt::Display for MachoError {
@@ -35,6 +38,11 @@ impl fmt::Display for MachoError {
             MachoError::UnknownCommand { number } => {
                 return write!(f, "required load command 0x{number:08x} is not supported");
             }
+            MachoError::UnsupportedPointerFormat { format } => {
+                return write!(f, "pointer format {format} is not supported (only 2 and 6)");
+            }
+            MachoError::Bind => "imports from libraries (bind) are not supported yet",
+            MachoError::BadFixups => "malformed pointer fixups",
             MachoError::Truncated => "truncated file, or a field points outside it",
             MachoError::Arm64e => "arm64e is not supported (only arm64)",
             MachoError::BadCommand => "malformed load command",

@@ -1,4 +1,5 @@
 mod builder;
+mod fixups;
 
 use builder::{BASE, Builder, CODE_OFFSET, SegmentSpec, command};
 

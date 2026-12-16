@@ -31,6 +31,12 @@ impl<'a> Reader<'a> {
             .ok_or(MachoError::Truncated)
     }
 
+    pub(super) fn u16_at(self, field: u64) -> Result<u16, MachoError> {
+        let bytes = self.slice(FileOffset(field), 2)?;
+        let array = bytes.try_into().map_err(|_| MachoError::Truncated)?;
+        Ok(u16::from_le_bytes(array))
+    }
+
     /// Um campo de 4 bytes da estrutura que começa no início deste leitor.
     pub(super) fn u32_at(self, field: u64) -> Result<u32, MachoError> {
         let bytes = self.slice(FileOffset(field), 4)?;

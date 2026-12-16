@@ -75,6 +75,8 @@ pub struct Builder {
     pub entry: Option<u64>,
     pub extra: Vec<Vec<u8>>,
     pub code: Vec<u32>,
+    /// Bytes gravados em posições do arquivo, que cresce se preciso.
+    pub patches: Vec<(u64, Vec<u8>)>,
 }
 
 impl Builder {
@@ -90,6 +92,7 @@ impl Builder {
             entry: Some(CODE_OFFSET),
             extra: Vec::new(),
             code: vec![0xD65F_03C0], // ret
+            patches: Vec::new(),
         }
     }
 
@@ -129,6 +132,11 @@ impl Builder {
             .flat_map(|word| word.to_le_bytes())
             .collect();
         file[CODE_OFFSET as usize..][..code.len()].copy_from_slice(&code);
+        for (offset, bytes) in &self.patches {
+            let start = *offset as usize;
+            file.resize(file.len().max(start + bytes.len()), 0);
+            file[start..][..bytes.len()].copy_from_slice(bytes);
+        }
         file
     }
 }

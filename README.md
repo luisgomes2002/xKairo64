@@ -39,7 +39,7 @@ The `-O0` files are the same C sources built without optimization.
 - `BRK`, which stops the program. `SVC #0x80`, the iOS system call.
 - The system calls `write` (to standard output and standard error, up to 1 MiB in total) and `exit`, whose code becomes the emulator's exit code.
 
-Not supported yet: floating point and SIMD, atomics, other system calls, and most of Mach-O. Static arm64 Mach-O executables load (segments and entry point), but their pointers are not fixed up yet. An unsupported instruction stops the program with its address and bytes.
+Not supported yet: floating point and SIMD, atomics, other system calls, and most of Mach-O. Static arm64 Mach-O executables load, including their pointer fixups (chained fixups, rebase only). An unsupported instruction stops the program with its address and bytes.
 
 ## Memory
 
