@@ -1,7 +1,9 @@
 //! Interpretador: executa uma `Instruction` sobre a `Cpu`. É a referência para o futuro JIT.
 
+mod alu;
+
 use crate::cpu::{Cpu, RETURN_ADDRESS};
-use crate::decode::{AluOp, Instruction, ShiftKind, Width};
+use crate::decode::Instruction;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -14,37 +16,21 @@ pub enum Outcome {
 pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
     let next = cpu.pc.wrapping_add(4);
     match instruction {
-        Instruction::Movz {
+        Instruction::MoveWide {
+            kind,
             width,
             rd,
             imm16,
             shift,
-        } => cpu.set_x(rd, width, u64::from(imm16) << shift),
-        Instruction::AddSubImm {
+        } => alu::move_wide(cpu, kind, width, rd, imm16, shift),
+        Instruction::AddSub {
             op,
+            set_flags,
             width,
             rd,
             rn,
-            imm12,
-            shift12,
-        } => {
-            let operand = u64::from(imm12) << if shift12 { 12 } else { 0 };
-            let result = apply(op, cpu.x_or_sp(rn), operand);
-            cpu.set_x_or_sp(rd, width, result);
-        }
-        Instruction::AddSubReg {
-            op,
-            width,
-            rd,
-            rn,
-            rm,
-            shift,
-            amount,
-        } => {
-            let operand = shifted(cpu.x(rm), width, shift, amount);
-            let result = apply(op, cpu.x(rn), operand);
-            cpu.set_x(rd, width, result);
-        }
+            operand,
+        } => alu::add_sub(cpu, op, set_flags, width, [rd, rn], operand),
         Instruction::B { offset } => {
             cpu.pc = cpu.pc.wrapping_add_signed(offset);
             return Outcome::Continue;
@@ -60,26 +46,6 @@ pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
     }
     cpu.pc = next;
     Outcome::Continue
-}
-
-// Em `W` o resultado é truncado na escrita, e os bits de cima dos operandos não o afetam.
-fn apply(op: AluOp, left: u64, right: u64) -> u64 {
-    match op {
-        AluOp::Add => left.wrapping_add(right),
-        AluOp::Sub => left.wrapping_sub(right),
-    }
-}
-
-// O deslocamento à direita depende da largura: em `W`, o sinal é o bit 31.
-fn shifted(value: u64, width: Width, shift: ShiftKind, amount: u8) -> u64 {
-    let amount = u32::from(amount);
-    match (shift, width) {
-        (ShiftKind::Lsl, _) => value << amount,
-        (ShiftKind::Lsr, Width::X) => value >> amount,
-        (ShiftKind::Lsr, Width::W) => u64::from(value as u32 >> amount),
-        (ShiftKind::Asr, Width::X) => (value as i64 >> amount) as u64,
-        (ShiftKind::Asr, Width::W) => u64::from((value as u32 as i32 >> amount) as u32),
-    }
 }
 
 #[cfg(test)]
