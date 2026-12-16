@@ -9,7 +9,8 @@ use gpui::{
     Context, Div, ScrollStrategy, UniformListScrollHandle, Window, div, prelude::*, px, rgb,
     uniform_list,
 };
-use xkairo64::machine::{LOAD_ADDRESS, Machine};
+use xkairo64::loader::Image;
+use xkairo64::machine::Machine;
 
 use theme::{BACKGROUND, PANEL, TEXT};
 
@@ -19,9 +20,9 @@ pub struct Debugger {
 }
 
 impl Debugger {
-    pub fn new(program: Vec<u8>) -> Self {
+    pub fn new(image: Image) -> Self {
         Self {
-            machine: Machine::new(program),
+            machine: Machine::new(image),
             scroll: UniformListScrollHandle::new(),
         }
     }
@@ -36,7 +37,11 @@ impl Debugger {
     }
 
     fn current_index(&self) -> Option<usize> {
-        let offset = self.machine.cpu().pc.checked_sub(LOAD_ADDRESS)?;
+        let offset = self
+            .machine
+            .cpu()
+            .pc
+            .checked_sub(self.machine.code_start())?;
         let index = usize::try_from(offset / 4).ok()?;
         (index < self.machine.instruction_count()).then_some(index)
     }

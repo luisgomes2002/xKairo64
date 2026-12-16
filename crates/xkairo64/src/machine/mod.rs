@@ -7,11 +7,11 @@ pub use crate::cpu::RETURN_ADDRESS;
 use crate::decode::decode;
 use crate::error::EmuError;
 use crate::interp::{Outcome, execute};
-use crate::memory::{Memory, STACK_TOP};
+pub use crate::loader::raw::LOAD_ADDRESS;
+use crate::loader::{Image, ImageKind};
+use crate::memory::Memory;
 pub use listing::ListingLine;
 
-/// Onde o programa é carregado e começa a executar.
-pub const LOAD_ADDRESS: u64 = 0x10000;
 /// Impede que um laço sem fim trave o emulador.
 pub const INSTRUCTION_LIMIT: u64 = 1_000_000;
 /// Maior programa aceito, em bytes.
@@ -24,15 +24,17 @@ pub enum Status {
     Failed(EmuError),
 }
 
-/// O estado inicial: começa no programa, com a pilha vazia.
-fn fresh_cpu() -> Cpu {
-    let mut cpu = Cpu::new(LOAD_ADDRESS);
-    cpu.sp = STACK_TOP;
+/// O estado inicial: começa na entrada do programa, com a pilha vazia.
+fn fresh_cpu(image: &Image) -> Cpu {
+    let mut cpu = Cpu::new(image.entry);
+    cpu.sp = image.stack_top;
     cpu
 }
 
 #[derive(Debug)]
 pub struct Machine {
+    /// Guardada para o **Reset** refazer a memória.
+    image: Image,
     cpu: Cpu,
     memory: Memory,
     status: Status,
@@ -40,13 +42,23 @@ pub struct Machine {
 }
 
 impl Machine {
-    pub fn new(program: Vec<u8>) -> Self {
+    pub fn new(image: Image) -> Self {
         Self {
-            cpu: fresh_cpu(),
-            memory: Memory::new(LOAD_ADDRESS, program),
+            cpu: fresh_cpu(&image),
+            memory: Memory::new(&image),
             status: Status::Ready,
             executed: 0,
+            image,
         }
+    }
+
+    pub fn kind(&self) -> ImageKind {
+        self.image.kind
+    }
+
+    /// Onde começam as instruções, para a listagem.
+    pub fn code_start(&self) -> u64 {
+        self.image.code.start
     }
 
     /// Executa uma instrução. Depois do fim ou de um erro, não faz nada.
@@ -68,8 +80,8 @@ impl Machine {
     }
 
     pub fn reset(&mut self) {
-        self.cpu = fresh_cpu();
-        self.memory.reset_stack();
+        self.cpu = fresh_cpu(&self.image);
+        self.memory = Memory::new(&self.image);
         self.status = Status::Ready;
         self.executed = 0;
     }

@@ -1,12 +1,18 @@
 use super::*;
 use crate::decode::Width;
+use crate::loader::raw::{self, STACK_TOP};
+use crate::loader::{Image, Segment};
 
 fn program(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
+fn image(words: &[u32]) -> Image {
+    raw::load(program(words)).expect("programa válido")
+}
+
 fn machine(words: &[u32]) -> Machine {
-    Machine::new(program(words))
+    Machine::new(image(words))
 }
 
 // MOVZ X0, #2 / MOVZ X1, #3 / ADD X0, X0, X1 / RET
@@ -364,7 +370,7 @@ fn random_words_never_panic() {
         seed ^= seed << 17;
         seed
     };
-    let mut memory = Memory::new(LOAD_ADDRESS, vec![0; 64]);
+    let mut memory = Memory::new(&raw::load(vec![0; 64]).expect("programa válido"));
     for _ in 0..2_000_000 {
         let Some(instruction) = decode(random() as u32) else {
             continue;
@@ -405,4 +411,28 @@ fn stack_words_start_at_the_sp() {
     assert_eq!(words[0], (STACK_TOP - 16, Some(5)));
     assert_eq!(words[1], (STACK_TOP - 8, Some(0)));
     assert_eq!(words[2], (STACK_TOP, None));
+}
+
+#[test]
+fn reset_restores_data() {
+    let mut image = image(&[
+        0xD2A0_0041, /* movz x1, #2, lsl #16 */
+        0xF940_0022, /* ldr x2, [x1] */
+        0xD280_00A0, /* movz x0, #5 */
+        0xF900_0020, /* str x0, [x1] */
+        0xD65F_03C0, /* ret */
+    ]);
+    image.segments.push(Segment {
+        address: 0x20000,
+        size: 8,
+        data: vec![7],
+        write: true,
+        execute: false,
+    });
+    let mut machine = Machine::new(image);
+    for _ in 0..2 {
+        assert_eq!(*machine.run(), Status::Finished);
+        assert_eq!(machine.cpu().x(2), 7);
+        machine.reset();
+    }
 }

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use xkairo64::cpu::Cpu;
-use xkairo64::host::file::load_program;
+use xkairo64::loader::load_file;
 use xkairo64::machine::{Machine, Status};
 
 const USAGE: &str = "usage: xkairo64 <file>";
@@ -16,11 +16,11 @@ fn main() -> ExitCode {
     let [path] = args.as_slice() else {
         return fail(USAGE, 2);
     };
-    let program = match load_program(Path::new(path)) {
-        Ok(program) => program,
+    let image = match load_file(Path::new(path)) {
+        Ok(image) => image,
         Err(error) => return fail(&error.to_string(), 1),
     };
-    let mut machine = Machine::new(program);
+    let mut machine = Machine::new(image);
     if let Status::Failed(error) = *machine.run() {
         return fail(&error.to_string(), 1);
     }
