@@ -1,19 +1,27 @@
-# Núcleo do interpretador (etapa 1)
+# Núcleo do interpretador e primeira janela (etapa 1)
 
 Status: aprovada por Luis em 2026-12-15
 Branch: feature/nucleo-do-interpretador
 
 ## Por quê
 
-É a base do emulador: estado da CPU, memória com limites, decodificador e interpretador. As etapas seguintes acrescentam instruções, carregadores e o JIT sobre esse mesmo código.
+É o começo do emulador de iOS próprio: estado da CPU, memória com limites, decodificador, interpretador e a janela em GPUI. As etapas seguintes acrescentam instruções, o carregador de Mach-O e o JIT sobre esse mesmo código.
 
 ## O que funciona no fim
 
+Na janela:
+
 ```bash
-cargo run -- tests/programs/soma.bin
+cargo run -p xkairo64-gui -- tests/programs/soma.bin
 ```
 
-`soma.bin` tem 16 bytes: `MOVZ X0, #2`, `MOVZ X1, #3`, `ADD X0, X0, X1`, `RET`. A saída são os registradores, um por linha, de `X0` a `X30`, depois `SP` e `PC`:
+No terminal:
+
+```bash
+cargo run -p xkairo64 -- tests/programs/soma.bin
+```
+
+`soma.bin` tem 16 bytes: `MOVZ X0, #2`, `MOVZ X1, #3`, `ADD X0, X0, X1`, `RET`. No terminal, a saída são os registradores, um por linha, de `X0` a `X30`, depois `SP` e `PC`:
 
 ```
 X0  = 0x0000000000000005
@@ -27,7 +35,7 @@ PC  = 0xfffffffffffffff0
 
 ## Fora do escopo
 
-Flags (`ADDS`, `SUBS`, `B.cond`), loads e stores, pilha, ELF, chamadas de sistema, JIT, Mach-O e interface gráfica.
+Flags (`ADDS`, `SUBS`, `B.cond`), loads e stores, pilha, ELF, chamadas de sistema, JIT, Mach-O, bibliotecas do iOS, a tela do iPhone emulado e escolher arquivo por dentro da janela.
 
 ## Comportamento
 
@@ -50,11 +58,18 @@ Flags (`ADDS`, `SUBS`, `B.cond`), loads e stores, pilha, ELF, chamadas de sistem
 - Escrever em um registrador `W` zera os 32 bits de cima.
 - Codificações reservadas dessas instruções contam como instrução desconhecida.
 
+### Janela
+
+- Lista do programa: endereço, os 4 bytes em hexadecimal e a instrução escrita, com a do `PC` destacada.
+- Registradores `X0` a `X30`, `SP` e `PC`.
+- Três botões: **Passo** (executa uma instrução), **Executar** (até o fim ou um erro) e **Reiniciar** (volta ao estado inicial).
+- Uma linha de estado: pronto, terminado ou o erro. Depois do fim ou de um erro, só **Reiniciar** age.
+
 ### Fim e erros
 
-O programa termina com sucesso quando um `RET` salta para `0xfffffffffffffff0`. O código de saída é 0.
+O programa termina com sucesso quando um `RET` salta para `0xfffffffffffffff0`. O código de saída no terminal é 0.
 
-Os erros vão para a saída de erro, sem `panic!`:
+Nenhum caso usa `panic!`. No terminal, os erros vão para a saída de erro. Na janela, os erros de execução aparecem na linha de estado; os de entrada saem na saída de erro e a janela não abre.
 
 | Caso | Mensagem informa | Código |
 | --- | --- | --- |
@@ -65,24 +80,33 @@ Os erros vão para a saída de erro, sem `panic!`:
 | `PC` não múltiplo de 4 | o endereço | 1 |
 | Mais de 1.000.000 de instruções (laço sem fim) | o limite e o `PC` | 1 |
 
+## Testes
+
+A execução passo a passo, o reinício e o texto das instruções ficam na biblioteca, com testes unitários. A janela é conferida rodando o programa.
+
 ## O que se aprende
 
-Em Rust: `struct`, `enum`, `match`, `Result`, módulos e testes. Em A64: a codificação dessas cinco instruções e a diferença entre `SP` e `XZR`.
+Em Rust: `struct`, `enum`, `match`, `Result`, módulos, testes e um workspace com dois pacotes. Em A64: a codificação dessas cinco instruções e a diferença entre `SP` e `XZR`. Em GPUI: janela, elementos, estado e eventos de botão.
+
+## Riscos
+
+Compilar a GPUI no Windows pede o compilador da Microsoft e o Windows SDK. A primeira tarefa do plano é abrir uma janela vazia, para descobrir cedo se falta algo.
 
 ## Decisões
 
 ### Do Luis
 
+- Emulador próprio, com interface em GPUI.
 - Começar direto pelo projeto, sem exercícios separados.
 
 ### Do agente
 
 - O agente escreve o código em passos pequenos e explica cada conceito novo. O Luis pode assumir qualquer trecho.
-- Um único pacote Cargo (`xkairo64`, edição 2024), com biblioteca e executável, sem dependências.
+- Workspace Cargo com `crates/xkairo64` (biblioteca e executável de terminal, sem dependências) e `crates/xkairo64-gui` (a janela, com `gpui` e `gpui_platform`). Edição 2024.
 - Decodificador e interpretador em módulos separados; a leitura do arquivo fica em `src/host/`.
-- Entrada em arquivo binário, o caminho mais curto até o carregador de ELF da etapa 2.
+- Entrada em arquivo binário, o caminho mais curto até o carregador de Mach-O.
 - `ADD`/`SUB` já com as formas imediata e de registrador, que são as que um compilador gera.
-- Mensagens de erro em português.
+- Mensagens de erro e textos da janela em português.
 - As codificações de `soma.bin` são conferidas com um montador ARM64 em container Docker.
 
 ## Perguntas em aberto

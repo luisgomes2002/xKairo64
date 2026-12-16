@@ -1,6 +1,6 @@
 # xKairo64
 
-Emulador de ARM64 (AArch64) escrito em Rust. **Objetivo principal: aprender.** Roda primeiro no Windows (x86-64); Linux vem depois. Abrir apps iOS é um horizonte distante, não um requisito.
+Emulador de ARM64 (AArch64) escrito em Rust. **Objetivo principal: um emulador de iOS para o Luis testar aplicações, começando por iPhone e rodando no Windows (x86-64).** Aprender continua fazendo parte. Linux vem depois.
 
 ## 1. Etapas do projeto
 
@@ -8,14 +8,14 @@ Cada etapa funciona sozinha. Só começa a próxima quando a atual está pronta.
 
 | Etapa | Pronta quando |
 | --- | --- |
-| 1 | Interpreta um punhado de instruções (`MOVZ`, `ADD`, `SUB`, `B`, `RET`) e soma dois números |
-| 2 | Roda um "hello world" ARM64 estático de Linux (ELF), atendendo `write` e `exit` no Windows |
+| 1 | Interpreta `MOVZ`, `ADD`, `SUB`, `B` e `RET`, no terminal e numa janela de depuração (GPUI) |
+| 2 | Roda um programa Mach-O de terminal escrito por nós |
 | 3 | Traduz para x86-64 com `cranelift` e dá o mesmo resultado do interpretador |
-| 4 | Roda um programa de terminal simples em Mach-O |
+| 4 | Atende as bibliotecas básicas do iOS e o runtime de Objective-C, escritos por nós |
+| 5 | Mostra a tela do iPhone e responde a toque |
+| 6 | Roda um app do Luis |
 
 O interpretador continua existindo depois do JIT: é a referência para conferir o tradutor.
-
-**Onde paramos (2026-12-15):** só existem as instruções, as skills, os agentes e o `icon.jpg`. Falta `git init` e o primeiro commit em `main`, depois a spec da etapa 1. Ainda não há código. Apague este parágrafo quando a etapa 1 começar.
 
 ## 2. Ensinar enquanto constrói
 
@@ -28,7 +28,7 @@ O interpretador continua existindo depois do JIT: é a referência para conferir
 ## 3. Código
 
 - Nomes no código em inglês; comentários e documentos em português. Comentário explica o porquê.
-- O que depende do sistema (memória executável, arquivos, console, janela) fica em `src/host/`. O resto não sabe se está no Windows ou no Linux.
+- O que depende do sistema (memória executável, arquivos, console, janela) fica em `src/host/`. O resto não sabe se está no Windows ou no Linux. A interface em GPUI é um pacote separado (`crates/xkairo64-gui`); o emulador não depende dela.
 - Decodificar e executar são separados: o decodificador devolve um `enum` de instrução; o interpretador e o JIT consomem o mesmo `enum`.
 - Instrução desconhecida vira erro com o endereço e os 4 bytes em hexadecimal. Nunca `panic!` e nunca ignorar em silêncio.
 - **O programa emulado não é confiável.** Todo acesso à memória dele é conferido contra os limites; nenhum ponteiro ou caminho dele vai direto para o Windows; só as chamadas de sistema implementadas existem.
