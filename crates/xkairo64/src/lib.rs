@@ -3,6 +3,7 @@
 pub mod cpu;
 pub mod decode;
 pub mod error;
+pub mod host;
 pub mod interp;
 pub mod machine;
 pub mod memory;
