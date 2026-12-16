@@ -1,0 +1,10 @@
+[package]
+name = "xkairo64-gui"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+xkairo64 = { path = "../xkairo64" }
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["font-kit", "wayland", "x11"] }
