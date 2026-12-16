@@ -86,3 +86,21 @@ fn bad_size_is_reported() {
     fs::remove_file(&file).expect("apagar o arquivo de teste");
     assert!(error.contains("3 bytes, not a multiple of 4"));
 }
+
+/// Os programas em C dão no emulador o mesmo valor que compilados nativamente.
+#[test]
+fn c_programs_match_the_native_result() {
+    let programs = [("sum", 55_u64), ("fib", 610), ("text", 419)];
+    for (name, expected) in programs {
+        for level in ["", "-O0"] {
+            let root = env!("CARGO_MANIFEST_DIR");
+            let file = format!("{root}/../../tests/programs/{name}{level}.bin");
+            let output = run(&[&file]);
+            assert_eq!(output.status.code(), Some(0), "{name}{level}");
+            let text = String::from_utf8_lossy(&output.stdout);
+            let first = text.lines().next();
+            let line = format!("X0  = 0x{expected:016x}");
+            assert_eq!(first, Some(line.as_str()), "{name}{level}");
+        }
+    }
+}
