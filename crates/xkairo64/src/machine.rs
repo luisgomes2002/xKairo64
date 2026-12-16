@@ -256,7 +256,7 @@ mod tests {
         };
         assert_eq!(
             unknown.to_string(),
-            "instrução desconhecida em 0x0000000000010000: bytes 00 01 02 ab"
+            "unknown instruction at 0x0000000000010000: bytes 00 01 02 ab"
         );
         let limit = EmuError::InstructionLimit {
             limit: INSTRUCTION_LIMIT,
@@ -264,7 +264,7 @@ mod tests {
         };
         assert_eq!(
             limit.to_string(),
-            "limite de 1000000 instruções atingido em 0x0000000000010000"
+            "instruction limit (1000000) reached at 0x0000000000010000"
         );
     }
 }

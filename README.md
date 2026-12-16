@@ -4,7 +4,7 @@ Emulador de iOS em construção, escrito em Rust, para Windows. Hoje ele executa
 
 ## Como rodar
 
-Janela de depuração, com o programa, os registradores e os botões Passo, Executar e Reiniciar:
+Janela de depuração, com o programa, os registradores e os botões Step, Run e Reset:
 
 ```bash
 cargo run -p xkairo64-gui -- tests/programs/soma.bin

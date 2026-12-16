@@ -62,8 +62,8 @@ Flags (`ADDS`, `SUBS`, `B.cond`), loads e stores, pilha, ELF, chamadas de sistem
 
 - Lista do programa: endereço, os 4 bytes em hexadecimal e a instrução escrita, com a do `PC` destacada.
 - Registradores `X0` a `X30`, `SP` e `PC`.
-- Três botões: **Passo** (executa uma instrução), **Executar** (até o fim ou um erro) e **Reiniciar** (volta ao estado inicial).
-- Uma linha de estado: pronto, terminado ou o erro. Depois do fim ou de um erro, só **Reiniciar** age.
+- Três botões: **Step** (executa uma instrução), **Run** (até o fim ou um erro) e **Reset** (volta ao estado inicial).
+- Uma linha de estado: `ready`, `finished` ou o erro. Depois do fim ou de um erro, só **Reset** age.
 
 ### Fim e erros
 
@@ -98,6 +98,7 @@ Compilar a GPUI no Windows pede o compilador da Microsoft e o Windows SDK. A pri
 
 - Emulador próprio, com interface em GPUI.
 - Começar direto pelo projeto, sem exercícios separados.
+- Mensagens de erro e textos da janela em inglês de preferência (decidido depois do primeiro teste).
 
 ### Do agente
 
@@ -106,7 +107,6 @@ Compilar a GPUI no Windows pede o compilador da Microsoft e o Windows SDK. A pri
 - Decodificador e interpretador em módulos separados; a leitura do arquivo fica em `src/host/`.
 - Entrada em arquivo binário, o caminho mais curto até o carregador de Mach-O.
 - `ADD`/`SUB` já com as formas imediata e de registrador, que são as que um compilador gera.
-- Mensagens de erro e textos da janela em português.
 - As codificações de `soma.bin` são conferidas com um montador ARM64 em container Docker.
 
 ## Perguntas em aberto

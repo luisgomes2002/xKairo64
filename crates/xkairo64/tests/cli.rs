@@ -62,7 +62,7 @@ fn wrong_argument_count_shows_usage() {
     for args in [&[][..], &["a", "b"][..]] {
         let output = run(args);
         assert_eq!(output.status.code(), Some(2));
-        assert!(String::from_utf8_lossy(&output.stderr).contains("uso: xkairo64 <arquivo>"));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("usage: xkairo64 <file>"));
     }
 }
 
@@ -84,5 +84,5 @@ fn bad_size_is_reported() {
     let file = temp_file("odd", &[1, 2, 3]);
     let error = run_failing(&file.to_string_lossy());
     fs::remove_file(&file).expect("apagar o arquivo de teste");
-    assert!(error.contains("3 bytes, não é múltiplo de 4"));
+    assert!(error.contains("3 bytes, not a multiple of 4"));
 }
