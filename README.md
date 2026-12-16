@@ -1,29 +1,29 @@
 # xKairo64
 
-Emulador de iOS em construção, escrito em Rust, para Windows. Hoje ele executa as instruções ARM64 `MOVZ`, `ADD`, `SUB`, `B` e `RET`, no terminal ou numa janela de depuração. **Ainda não roda apps.**
+An iOS emulator under construction, written in Rust, for Windows. Today it runs the ARM64 instructions `MOVZ`, `ADD`, `SUB`, `B` and `RET`, in the terminal or in a debugger window. **It does not run apps yet.**
 
-## Como rodar
+## Running
 
-Janela de depuração, com o programa, os registradores e os botões Step, Run e Reset:
+Debugger window, showing the program, the registers and the Step, Run and Reset buttons:
 
 ```bash
 cargo run -p xkairo64-gui -- tests/programs/soma.bin
 ```
 
-Terminal, com os registradores ao final:
+Terminal, printing the registers at the end:
 
 ```bash
 cargo run -p xkairo64 -- tests/programs/soma.bin
 ```
 
-O arquivo de entrada tem só instruções de 32 bits em little-endian, sem cabeçalho.
+The input file holds only 32-bit little-endian instructions, with no header.
 
-## Requisitos no Windows
+## Requirements on Windows
 
-- [rustup](https://rustup.rs). A versão do Rust está em `rust-toolchain.toml` e é instalada no primeiro uso.
-- Visual Studio Build Tools com o compilador C++ e o Windows SDK.
+- [rustup](https://rustup.rs). The Rust version is set in `rust-toolchain.toml` and is installed on first use.
+- Visual Studio Build Tools with the C++ compiler and the Windows SDK.
 
-## Testes
+## Tests
 
 ```bash
 cargo fmt --check
@@ -31,7 +31,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-Os programas de teste já vão compilados. Para gerá-los de novo a partir dos `.s`, com Docker:
+The test programs are committed already built. To rebuild them from the `.s` files, with Docker:
 
 ```bash
 sh tests/programs/build.sh
