@@ -29,6 +29,7 @@ O interpretador continua existindo depois do JIT: é a referência para conferir
 
 - Nomes no código em inglês; comentários e documentos em português. Comentário explica o porquê. Mensagens do programa (janela e terminal) de preferência em inglês; português também pode. O `README.md` é somente em inglês.
 - Cada área fica no seu módulo (pasta quando tem mais de uma parte). Uma área nova ganha um módulo novo, e um arquivo que passa a juntar responsabilidades é dividido antes de crescer.
+- O núcleo (`decode`, `interp`, `memory`, `machine`) não depende de `host` nem da janela. Os nomes seguem o manual da ARM e o formato Mach-O.
 - O que depende do sistema (memória executável, arquivos, console, janela) fica em `src/host/`. O resto não sabe se está no Windows ou no Linux. A interface em GPUI é um pacote separado (`crates/xkairo64-gui`); o emulador não depende dela.
 - Decodificar e executar são separados: o decodificador devolve um `enum` de instrução; o interpretador e o JIT consomem o mesmo `enum`.
 - Instrução desconhecida vira erro com o endereço e os 4 bytes em hexadecimal. Nunca `panic!` e nunca ignorar em silêncio.
