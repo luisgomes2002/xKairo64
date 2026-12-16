@@ -1,7 +1,7 @@
 //! Contas sobre os registradores.
 
 use crate::cpu::{Cpu, Flags};
-use crate::decode::{AluOp, Extend, MoveKind, Operand, SelectKind, ShiftKind, Width};
+use crate::decode::{AluOp, Extend, LogicOp, MoveKind, Operand, SelectKind, ShiftKind, Width};
 
 pub(super) fn move_wide(
     cpu: &mut Cpu,
@@ -46,6 +46,62 @@ pub(super) fn add_sub(
     } else {
         cpu.set_x(rd, width, result);
     }
+}
+
+pub(super) fn logical(
+    cpu: &mut Cpu,
+    op: LogicOp,
+    width: Width,
+    [rd, rn]: [u8; 2],
+    operand: Operand,
+) {
+    let left = cpu.x(rn);
+    let right = value_of(cpu, width, operand);
+    let result = match op {
+        LogicOp::And | LogicOp::Ands => left & right,
+        LogicOp::Orr => left | right,
+        LogicOp::Eor => left ^ right,
+    } & width.mask();
+    if op == LogicOp::Ands {
+        cpu.flags = Flags {
+            n: negative(width, result),
+            z: result == 0,
+            c: false,
+            v: false,
+        };
+    }
+    match operand {
+        Operand::Imm(_) if op != LogicOp::Ands => cpu.set_x_or_sp(rd, width, result),
+        _ => cpu.set_x(rd, width, result),
+    }
+}
+
+/// `SBFM` e `UBFM`: copiam um campo de bits, para baixo ou para cima.
+pub(super) fn bitfield(
+    cpu: &mut Cpu,
+    signed: bool,
+    width: Width,
+    [rd, rn]: [u8; 2],
+    [immr, imms]: [u8; 2],
+) {
+    let (immr, imms) = (u32::from(immr), u32::from(imms));
+    let (len, from, to) = if imms >= immr {
+        (imms - immr + 1, immr, 0)
+    } else {
+        (imms + 1, 0, width.bits() - immr)
+    };
+    let field = ((cpu.x(rn) & width.mask()) >> from) & (u64::MAX >> (64 - len));
+    let mut value = field << to;
+    let top = to + len;
+    if signed && field >> (len - 1) == 1 && top < 64 {
+        value |= u64::MAX << top;
+    }
+    cpu.set_x(rd, width, value);
+}
+
+pub(super) fn pc_relative(cpu: &mut Cpu, page: bool, rd: u8, offset: i64) {
+    let base = if page { cpu.pc & !0xFFF } else { cpu.pc };
+    cpu.set_x(rd, Width::X, base.wrapping_add_signed(offset));
 }
 
 fn add_with_carry(width: Width, left: u64, right: u64, carry: bool) -> (u64, Flags) {

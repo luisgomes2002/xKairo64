@@ -33,6 +33,23 @@ pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
             rn,
             operand,
         } => alu::add_sub(cpu, op, set_flags, width, [rd, rn], operand),
+        Instruction::Logical {
+            op,
+            width,
+            rd,
+            rn,
+            operand,
+        } => alu::logical(cpu, op, width, [rd, rn], operand),
+        Instruction::Bitfield {
+            signed,
+            width,
+            rd,
+            rn,
+            immr,
+            imms,
+        } => alu::bitfield(cpu, signed, width, [rd, rn], [immr, imms]),
+        Instruction::Adr { page, rd, offset } => alu::pc_relative(cpu, page, rd, offset),
+        Instruction::Nop => {}
         Instruction::CondSelect {
             kind,
             width,

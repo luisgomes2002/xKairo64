@@ -265,3 +265,86 @@ fn conditional_select() {
     );
     assert_eq!(with(10, 0, 0xDA82_4420 /* csneg x0, x1, x2, mi */).x(0), 0);
 }
+
+/// Roda `word` com o valor dado em `X1` e devolve `X0`.
+fn of(x1: u64, word: u32) -> u64 {
+    with(x1, 0, word).x(0)
+}
+
+#[test]
+fn move_wide() {
+    let mut cpu = with(0, 0, 0x1280_0000 /* movn w0, #0 */);
+    assert_eq!(cpu.x(0), 0xFFFF_FFFF);
+    cpu.set_x(0, Width::X, 0x1111_2222_3333_4444);
+    run(&mut cpu, 0xF2B7_DDE0 /* movk x0, #0xbeef, lsl #16 */);
+    assert_eq!(cpu.x(0), 0x1111_2222_BEEF_4444);
+}
+
+#[test]
+fn bitfields() {
+    assert_eq!(
+        of(0x8000_0000, 0x9340_7C20 /* sbfm x0, x1, #0, #31 */),
+        0xFFFF_FFFF_8000_0000
+    ); // SXTW
+    assert_eq!(of(1, 0xD37C_EC20 /* ubfm x0, x1, #60, #59 */), 16); // LSL #4
+    assert_eq!(
+        of(
+            0xFFFF_FFFF_0000_0080,
+            0x5303_7C20 /* ubfm w0, w1, #3, #31 */
+        ),
+        0x10
+    ); // LSR #3
+    assert_eq!(
+        of(0x8000_0000, 0x1304_7C20 /* sbfm w0, w1, #4, #31 */),
+        0xF800_0000
+    ); // ASR #4
+    assert_eq!(
+        of(0x80, 0x937C_1C20 /* sbfm x0, x1, #60, #7 */),
+        0xFFFF_FFFF_FFFF_F800
+    ); // SBFIZ
+}
+
+#[test]
+fn logic() {
+    assert_eq!(of(0x1234, 0x9240_1C20 /* and x0, x1, #0xff */), 0x34);
+    assert_eq!(
+        of(3, 0xD241_0420 /* eor x0, x1, #0x8000000000000001 */),
+        0x8000_0000_0000_0002
+    );
+    assert_eq!(of(42, 0xAA01_03E0 /* orr x0, xzr, x1 */), 42);
+    assert_eq!(
+        with(0xF0, 0x80, 0x4AC2_1C20 /* eor w0, w1, w2, ror #7 */).x(0),
+        0xF1
+    );
+
+    let mut cpu = Cpu::new(0x10000);
+    cpu.flags = Flags {
+        n: true,
+        z: true,
+        c: true,
+        v: true,
+    };
+    run(&mut cpu, 0x9240_1C20 /* and x0, x1, #0xff */);
+    assert_eq!(flags(&cpu), [1, 1, 1, 1]);
+    run(&mut cpu, 0xF240_003F /* ands xzr, x1, #1 */);
+    assert_eq!(flags(&cpu), [0, 1, 0, 0]);
+
+    cpu.sp = 7;
+    run(&mut cpu, 0xAA01_03E0 /* orr x0, xzr, x1 */);
+    assert_eq!(cpu.x(0), 0);
+    cpu.set_x(1, Width::X, 0x1009);
+    run(
+        &mut cpu,
+        0x927C_EC3F, /* and sp, x1, #0xfffffffffffffff0 */
+    );
+    assert_eq!(cpu.sp, 0x1000);
+}
+
+#[test]
+fn pc_relative_addresses() {
+    let mut cpu = Cpu::new(0x10FF8);
+    run(&mut cpu, 0x1000_0080 /* adr x0, .+16 */);
+    assert_eq!(cpu.x(0), 0x11008);
+    run(&mut cpu, 0x9000_0000 /* adrp x0, . */);
+    assert_eq!(cpu.x(0), 0x10000);
+}

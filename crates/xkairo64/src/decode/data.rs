@@ -1,14 +1,29 @@
 //! Instruções de dados: aritmética e constantes.
 
 use super::{
-    AluOp, Cond, Extend, Instruction, MoveKind, Operand, SelectKind, ShiftKind, Width, bit, field,
-    register, width,
+    AluOp, Cond, Extend, Instruction, LogicOp, MoveKind, Operand, SelectKind, ShiftKind, Width,
+    bit, decode_bit_mask, field, register, signed, width,
 };
 
 // Cada par máscara/valor isola os bits fixos de uma família (manual da ARM, C4).
 pub(super) fn decode(word: u32) -> Option<Instruction> {
-    if word & 0x7F80_0000 == 0x5280_0000 {
-        return move_wide(word, MoveKind::Movz);
+    if word == 0xD503_201F {
+        return Some(Instruction::Nop);
+    }
+    if word & 0x1F80_0000 == 0x1280_0000 {
+        return move_wide(word);
+    }
+    if word & 0x1F80_0000 == 0x1200_0000 {
+        return logical_imm(word);
+    }
+    if word & 0x1F20_0000 == 0x0A00_0000 {
+        return logical_shifted(word);
+    }
+    if word & 0x1F80_0000 == 0x1300_0000 {
+        return bitfield(word);
+    }
+    if word & 0x1F00_0000 == 0x1000_0000 {
+        return Some(pc_relative(word));
     }
     if word & 0x1F80_0000 == 0x1100_0000 {
         return Some(add_sub_imm(word));
@@ -25,7 +40,13 @@ pub(super) fn decode(word: u32) -> Option<Instruction> {
     None
 }
 
-fn move_wide(word: u32, kind: MoveKind) -> Option<Instruction> {
+fn move_wide(word: u32) -> Option<Instruction> {
+    let kind = match field(word, 29, 2) {
+        0 => MoveKind::Movn,
+        2 => MoveKind::Movz,
+        3 => MoveKind::Movk,
+        _ => return None,
+    };
     let width = width(word);
     let shift = field(word, 21, 2) * 16;
     if shift >= width.bits() {
@@ -67,22 +88,11 @@ fn add_sub_imm(word: u32) -> Instruction {
 
 fn add_sub_shifted(word: u32) -> Option<Instruction> {
     let width = width(word);
-    let shift = match field(word, 22, 2) {
-        0 => ShiftKind::Lsl,
-        1 => ShiftKind::Lsr,
-        2 => ShiftKind::Asr,
-        _ => return None,
-    };
-    let amount = field(word, 10, 6);
-    if amount >= width.bits() {
+    // `ROR` é reservado na soma e na subtração.
+    if field(word, 22, 2) == 3 {
         return None;
     }
-    let operand = Operand::Shifted {
-        rm: register(word, 16),
-        shift,
-        amount: amount as u8,
-    };
-    Some(add_sub(word, width, operand))
+    Some(add_sub(word, width, shifted_register(word, width)?))
 }
 
 pub(super) fn extend_of(option: u32) -> Extend {
@@ -125,5 +135,85 @@ fn conditional_select(word: u32) -> Instruction {
         rn: register(word, 5),
         rm: register(word, 16),
         cond: Cond::from_code(field(word, 12, 4)),
+    }
+}
+
+/// O operando "registrador deslocado", comum à aritmética e à lógica.
+fn shifted_register(word: u32, width: Width) -> Option<Operand> {
+    let shift = match field(word, 22, 2) {
+        0 => ShiftKind::Lsl,
+        1 => ShiftKind::Lsr,
+        2 => ShiftKind::Asr,
+        _ => ShiftKind::Ror,
+    };
+    let amount = field(word, 10, 6);
+    if amount >= width.bits() {
+        return None;
+    }
+    Some(Operand::Shifted {
+        rm: register(word, 16),
+        shift,
+        amount: amount as u8,
+    })
+}
+
+fn logical(word: u32, operand: Operand) -> Instruction {
+    let op = match field(word, 29, 2) {
+        0 => LogicOp::And,
+        1 => LogicOp::Orr,
+        2 => LogicOp::Eor,
+        _ => LogicOp::Ands,
+    };
+    Instruction::Logical {
+        op,
+        width: width(word),
+        rd: register(word, 0),
+        rn: register(word, 5),
+        operand,
+    }
+}
+
+fn logical_imm(word: u32) -> Option<Instruction> {
+    let immr = field(word, 16, 6) as u8;
+    let imms = field(word, 10, 6) as u8;
+    let mask = decode_bit_mask(bit(word, 22), immr, imms, width(word))?;
+    Some(logical(word, Operand::Imm(mask)))
+}
+
+fn logical_shifted(word: u32) -> Option<Instruction> {
+    Some(logical(word, shifted_register(word, width(word))?))
+}
+
+fn bitfield(word: u32) -> Option<Instruction> {
+    let signed = match field(word, 29, 2) {
+        0 => true,
+        2 => false,
+        _ => return None,
+    };
+    let width = width(word);
+    let immr = field(word, 16, 6);
+    let imms = field(word, 10, 6);
+    let wide = width == Width::X;
+    if bit(word, 22) != wide || immr >= width.bits() || imms >= width.bits() {
+        return None;
+    }
+    Some(Instruction::Bitfield {
+        signed,
+        width,
+        rd: register(word, 0),
+        rn: register(word, 5),
+        immr: immr as u8,
+        imms: imms as u8,
+    })
+}
+
+fn pc_relative(word: u32) -> Instruction {
+    let page = bit(word, 31);
+    let immediate = field(word, 5, 19) << 2 | field(word, 29, 2);
+    let offset = signed(immediate, 21);
+    Instruction::Adr {
+        page,
+        rd: register(word, 0),
+        offset: if page { offset << 12 } else { offset },
     }
 }

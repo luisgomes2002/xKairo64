@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use super::{AluOp, Cond, Extend, Instruction, MoveKind, Operand, SelectKind, ShiftKind, Width};
+use super::{
+    AluOp, Cond, Extend, Instruction, LogicOp, MoveKind, Operand, SelectKind, ShiftKind, Width,
+};
 
 /// Registrador 31 é `SP` ou `XZR` conforme a instrução.
 #[derive(Clone, Copy)]
@@ -103,6 +105,54 @@ impl fmt::Display for SelectKind {
     }
 }
 
+impl fmt::Display for LogicOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            LogicOp::And => "AND",
+            LogicOp::Orr => "ORR",
+            LogicOp::Eor => "EOR",
+            LogicOp::Ands => "ANDS",
+        })
+    }
+}
+
+fn shifted(
+    f: &mut fmt::Formatter<'_>,
+    width: Width,
+    rm: u8,
+    shift: ShiftKind,
+    amount: u8,
+) -> fmt::Result {
+    f.write_str(&name(width, rm, Reg31::Zero))?;
+    if shift != ShiftKind::Lsl || amount != 0 {
+        write!(f, ", {shift} #{amount}")?;
+    }
+    Ok(())
+}
+
+fn logical(
+    f: &mut fmt::Formatter<'_>,
+    op: LogicOp,
+    width: Width,
+    [rd, rn]: [u8; 2],
+    operand: Operand,
+) -> fmt::Result {
+    // Só a forma imediata sem flags escreve no `SP`.
+    let destination = match (operand, op) {
+        (Operand::Imm(_), LogicOp::And | LogicOp::Orr | LogicOp::Eor) => Reg31::Sp,
+        _ => Reg31::Zero,
+    };
+    let rd = name(width, rd, destination);
+    let rn = name(width, rn, Reg31::Zero);
+    write!(f, "{op} {rd}, {rn}, ")?;
+    match operand {
+        Operand::Shifted { rm, shift, amount } => shifted(f, width, rm, shift, amount),
+        Operand::Imm(mask) => write!(f, "#{mask:#x}"),
+        // O decodificador não gera esta combinação.
+        Operand::Extended { .. } => Err(fmt::Error),
+    }
+}
+
 fn add_sub(
     f: &mut fmt::Formatter<'_>,
     op: AluOp,
@@ -124,13 +174,7 @@ fn add_sub(
     match operand {
         Operand::Imm(value) if value > 0xFFF => write!(f, "#{}, LSL #12", value >> 12),
         Operand::Imm(value) => write!(f, "#{value}"),
-        Operand::Shifted { rm, shift, amount } => {
-            f.write_str(&name(width, rm, Reg31::Zero))?;
-            if shift != ShiftKind::Lsl || amount != 0 {
-                write!(f, ", {shift} #{amount}")?;
-            }
-            Ok(())
-        }
+        Operand::Shifted { rm, shift, amount } => shifted(f, width, rm, shift, amount),
         Operand::Extended { rm, extend, amount } => {
             // O registrador estendido só é `X` quando a extensão parte de 64 bits.
             let source = match extend {
@@ -170,6 +214,30 @@ impl fmt::Display for Instruction {
                 rn,
                 operand,
             } => add_sub(f, op, set_flags, width, [rd, rn], operand),
+            Instruction::Logical {
+                op,
+                width,
+                rd,
+                rn,
+                operand,
+            } => logical(f, op, width, [rd, rn], operand),
+            Instruction::Bitfield {
+                signed,
+                width,
+                rd,
+                rn,
+                immr,
+                imms,
+            } => {
+                let op = if signed { "SBFM" } else { "UBFM" };
+                let [rd, rn] = [rd, rn].map(|index| name(width, index, Reg31::Zero));
+                write!(f, "{op} {rd}, {rn}, #{immr}, #{imms}")
+            }
+            Instruction::Adr { page, rd, offset } => {
+                let op = if page { "ADRP" } else { "ADR" };
+                write!(f, "{op} {}, {offset:+}", name(Width::X, rd, Reg31::Zero))
+            }
+            Instruction::Nop => f.write_str("NOP"),
             Instruction::CondSelect {
                 kind,
                 width,

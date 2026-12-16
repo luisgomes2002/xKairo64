@@ -1,10 +1,12 @@
 //! Decodificador A64: transforma os 32 bits em uma `Instruction`. Não executa nada.
 
+pub mod bitmask;
 mod branch;
 mod data;
 mod display;
 
 use crate::cpu::Flags;
+use bitmask::decode_bit_mask;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Width {
@@ -51,6 +53,14 @@ pub enum Extend {
 pub enum AluOp {
     Add,
     Sub,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LogicOp {
+    And,
+    Orr,
+    Eor,
+    Ands,
 }
 
 /// O segundo operando de uma instrução de dados.
@@ -167,6 +177,28 @@ pub enum Instruction {
         rn: u8,
         operand: Operand,
     },
+    Logical {
+        op: LogicOp,
+        width: Width,
+        rd: u8,
+        rn: u8,
+        operand: Operand,
+    },
+    Bitfield {
+        signed: bool,
+        width: Width,
+        rd: u8,
+        rn: u8,
+        immr: u8,
+        imms: u8,
+    },
+    /// `ADR` e `ADRP`: um endereço relativo ao `PC`.
+    Adr {
+        page: bool,
+        rd: u8,
+        offset: i64,
+    },
+    Nop,
     CondSelect {
         kind: SelectKind,
         width: Width,
