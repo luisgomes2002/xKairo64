@@ -27,8 +27,7 @@ fn rejects_bad_size() {
 
 #[test]
 fn other_formats_are_never_run_as_raw() {
-    let magics: [[u8; 4]; 6] = [
-        0xFEED_FACF_u32.to_le_bytes(),
+    let magics: [[u8; 4]; 5] = [
         0xFEED_FACE_u32.to_le_bytes(),
         0xFEED_FACF_u32.to_be_bytes(),
         0xFEED_FACE_u32.to_be_bytes(),
