@@ -104,6 +104,38 @@ pub(super) fn pc_relative(cpu: &mut Cpu, page: bool, rd: u8, offset: i64) {
     cpu.set_x(rd, Width::X, base.wrapping_add_signed(offset));
 }
 
+pub(super) fn multiply_add(cpu: &mut Cpu, op: AluOp, width: Width, [rd, rn, rm, ra]: [u8; 4]) {
+    let product = cpu.x(rn).wrapping_mul(cpu.x(rm));
+    let value = match op {
+        AluOp::Add => cpu.x(ra).wrapping_add(product),
+        AluOp::Sub => cpu.x(ra).wrapping_sub(product),
+    };
+    cpu.set_x(rd, width, value);
+}
+
+pub(super) fn multiply_high(cpu: &mut Cpu, signed: bool, [rd, rn, rm]: [u8; 3]) {
+    let (left, right) = (cpu.x(rn), cpu.x(rm));
+    let value = if signed {
+        let product = i128::from(left as i64) * i128::from(right as i64);
+        (product >> 64) as u64
+    } else {
+        ((u128::from(left) * u128::from(right)) >> 64) as u64
+    };
+    cpu.set_x(rd, Width::X, value);
+}
+
+/// No ARM64 dividir por zero dá zero, e o menor número dividido por -1 dá ele mesmo.
+pub(super) fn divide(cpu: &mut Cpu, signed: bool, width: Width, [rd, rn, rm]: [u8; 3]) {
+    let (left, right) = (cpu.x(rn) & width.mask(), cpu.x(rm) & width.mask());
+    let quotient = match (signed, width) {
+        (false, _) => left.checked_div(right),
+        (true, Width::X) => (right != 0).then(|| (left as i64).wrapping_div(right as i64) as u64),
+        (true, Width::W) => (right != 0).then(|| (left as i32).wrapping_div(right as i32) as u64),
+    };
+    let value = quotient.unwrap_or(0);
+    cpu.set_x(rd, width, value);
+}
+
 fn add_with_carry(width: Width, left: u64, right: u64, carry: bool) -> (u64, Flags) {
     let (left, right) = (left & width.mask(), right & width.mask());
     let sum = u128::from(left) + u128::from(right) + u128::from(carry);

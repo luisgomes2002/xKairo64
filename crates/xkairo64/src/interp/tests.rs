@@ -348,3 +348,61 @@ fn pc_relative_addresses() {
     run(&mut cpu, 0x9000_0000 /* adrp x0, . */);
     assert_eq!(cpu.x(0), 0x10000);
 }
+
+#[test]
+fn multiply() {
+    let mut cpu = Cpu::new(0x10000);
+    cpu.set_x(1, Width::X, 6);
+    cpu.set_x(2, Width::X, 7);
+    cpu.set_x(3, Width::X, 100);
+    run(&mut cpu, 0x9B02_0C20 /* madd x0, x1, x2, x3 */);
+    assert_eq!(cpu.x(0), 142);
+    run(&mut cpu, 0x1B02_8C20 /* msub w0, w1, w2, w3 */);
+    assert_eq!(cpu.x(0), 58);
+    cpu.set_x(3, Width::X, 1);
+    run(&mut cpu, 0x1B02_8C20 /* msub w0, w1, w2, w3 */);
+    assert_eq!(cpu.x(0), 0xFFFF_FFD7);
+
+    assert_eq!(
+        with(u64::MAX, 1, 0x9B42_7C20 /* smulh x0, x1, x2 */).x(0),
+        u64::MAX
+    );
+    assert_eq!(
+        with(u64::MAX, 2, 0x9BC2_7C20 /* umulh x0, x1, x2 */).x(0),
+        1
+    );
+}
+
+#[test]
+fn divide() {
+    let minus = |value: i64| (-value) as u64;
+    assert_eq!(with(7, 0, 0x9AC2_0C20 /* sdiv x0, x1, x2 */).x(0), 0);
+    assert_eq!(with(7, 0, 0x1AC2_0820 /* udiv w0, w1, w2 */).x(0), 0);
+    assert_eq!(
+        with(minus(7), 2, 0x9AC2_0C20 /* sdiv x0, x1, x2 */).x(0),
+        minus(3)
+    );
+    assert_eq!(
+        with(1 << 63, u64::MAX, 0x9AC2_0C20 /* sdiv x0, x1, x2 */).x(0),
+        1 << 63
+    );
+    assert_eq!(
+        with(
+            0x8000_0000,
+            0xFFFF_FFFF,
+            0x1AC2_0C20 /* sdiv w0, w1, w2 */
+        )
+        .x(0),
+        0x8000_0000
+    );
+    // Em `W` os bits de cima não entram na conta.
+    assert_eq!(
+        with(
+            0xFFFF_FFFF_0000_0009,
+            2,
+            0x1AC2_0820 /* udiv w0, w1, w2 */
+        )
+        .x(0),
+        4
+    );
+}

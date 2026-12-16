@@ -238,6 +238,38 @@ impl fmt::Display for Instruction {
                 write!(f, "{op} {}, {offset:+}", name(Width::X, rd, Reg31::Zero))
             }
             Instruction::Nop => f.write_str("NOP"),
+            Instruction::MulAdd {
+                op,
+                width,
+                rd,
+                rn,
+                rm,
+                ra,
+            } => {
+                let op = match op {
+                    AluOp::Add => "MADD",
+                    AluOp::Sub => "MSUB",
+                };
+                let [rd, rn, rm, ra] =
+                    [rd, rn, rm, ra].map(|index| name(width, index, Reg31::Zero));
+                write!(f, "{op} {rd}, {rn}, {rm}, {ra}")
+            }
+            Instruction::MulHigh { signed, rd, rn, rm } => {
+                let op = if signed { "SMULH" } else { "UMULH" };
+                let [rd, rn, rm] = [rd, rn, rm].map(|index| name(Width::X, index, Reg31::Zero));
+                write!(f, "{op} {rd}, {rn}, {rm}")
+            }
+            Instruction::Div {
+                signed,
+                width,
+                rd,
+                rn,
+                rm,
+            } => {
+                let op = if signed { "SDIV" } else { "UDIV" };
+                let [rd, rn, rm] = [rd, rn, rm].map(|index| name(width, index, Reg31::Zero));
+                write!(f, "{op} {rd}, {rn}, {rm}")
+            }
             Instruction::CondSelect {
                 kind,
                 width,

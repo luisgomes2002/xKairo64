@@ -34,6 +34,26 @@ pub(super) fn decode(word: u32) -> Option<Instruction> {
     if word & 0x1FE0_0000 == 0x0B20_0000 {
         return add_sub_extended(word);
     }
+    if word & 0x7FE0_0000 == 0x1B00_0000 {
+        return Some(multiply_add(word));
+    }
+    if word & 0xFF60_FC00 == 0x9B40_7C00 {
+        return Some(Instruction::MulHigh {
+            signed: !bit(word, 23),
+            rd: register(word, 0),
+            rn: register(word, 5),
+            rm: register(word, 16),
+        });
+    }
+    if word & 0x7FE0_F800 == 0x1AC0_0800 {
+        return Some(Instruction::Div {
+            signed: bit(word, 10),
+            width: width(word),
+            rd: register(word, 0),
+            rn: register(word, 5),
+            rm: register(word, 16),
+        });
+    }
     if word & 0x3FE0_0800 == 0x1A80_0000 {
         return Some(conditional_select(word));
     }
@@ -215,5 +235,20 @@ fn pc_relative(word: u32) -> Instruction {
         page,
         rd: register(word, 0),
         offset: if page { offset << 12 } else { offset },
+    }
+}
+
+fn multiply_add(word: u32) -> Instruction {
+    Instruction::MulAdd {
+        op: if bit(word, 15) {
+            AluOp::Sub
+        } else {
+            AluOp::Add
+        },
+        width: width(word),
+        rd: register(word, 0),
+        rn: register(word, 5),
+        rm: register(word, 16),
+        ra: register(word, 10),
     }
 }

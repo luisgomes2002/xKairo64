@@ -50,6 +50,24 @@ pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
         } => alu::bitfield(cpu, signed, width, [rd, rn], [immr, imms]),
         Instruction::Adr { page, rd, offset } => alu::pc_relative(cpu, page, rd, offset),
         Instruction::Nop => {}
+        Instruction::MulAdd {
+            op,
+            width,
+            rd,
+            rn,
+            rm,
+            ra,
+        } => alu::multiply_add(cpu, op, width, [rd, rn, rm, ra]),
+        Instruction::MulHigh { signed, rd, rn, rm } => {
+            alu::multiply_high(cpu, signed, [rd, rn, rm]);
+        }
+        Instruction::Div {
+            signed,
+            width,
+            rd,
+            rn,
+            rm,
+        } => alu::divide(cpu, signed, width, [rd, rn, rm]),
         Instruction::CondSelect {
             kind,
             width,

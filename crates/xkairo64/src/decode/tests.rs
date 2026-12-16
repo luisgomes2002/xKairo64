@@ -198,3 +198,21 @@ fn bit_masks() {
     assert_eq!(decode_bit_mask(true, 0, 7, Width::W), None);
     assert_eq!(decode_bit_mask(true, 0, 0b11_1111, Width::X), None);
 }
+
+#[test]
+fn decodes_multiply_and_divide() {
+    assert_texts(&[
+        (
+            0x9B02_0C20, /* madd x0, x1, x2, x3 */
+            "MADD X0, X1, X2, X3",
+        ),
+        (
+            0x1B02_8C20, /* msub w0, w1, w2, w3 */
+            "MSUB W0, W1, W2, W3",
+        ),
+        (0x9B42_7C20 /* smulh x0, x1, x2 */, "SMULH X0, X1, X2"),
+        (0x9BC2_7C20 /* umulh x0, x1, x2 */, "UMULH X0, X1, X2"),
+        (0x9AC2_0C20 /* sdiv x0, x1, x2 */, "SDIV X0, X1, X2"),
+        (0x1AC2_0820 /* udiv w0, w1, w2 */, "UDIV W0, W1, W2"),
+    ]);
+}

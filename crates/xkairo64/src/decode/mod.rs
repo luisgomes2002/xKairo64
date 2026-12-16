@@ -199,6 +199,29 @@ pub enum Instruction {
         offset: i64,
     },
     Nop,
+    /// `MADD` e `MSUB`: `ra` mais ou menos o produto.
+    MulAdd {
+        op: AluOp,
+        width: Width,
+        rd: u8,
+        rn: u8,
+        rm: u8,
+        ra: u8,
+    },
+    /// Os 64 bits de cima de um produto de 128.
+    MulHigh {
+        signed: bool,
+        rd: u8,
+        rn: u8,
+        rm: u8,
+    },
+    Div {
+        signed: bool,
+        width: Width,
+        rd: u8,
+        rn: u8,
+        rm: u8,
+    },
     CondSelect {
         kind: SelectKind,
         width: Width,
