@@ -1,28 +1,39 @@
 //! Janela do xKairo64.
 
-use gpui::{
-    App, Bounds, Context, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*,
-    px, rgb, size,
-};
+mod debugger;
+
+use std::ffi::OsString;
+use std::io::{self, Write};
+use std::path::Path;
+use std::process::ExitCode;
+
+use gpui::{App, Bounds, TitlebarOptions, WindowBounds, WindowOptions, prelude::*, px, size};
 use gpui_platform::application;
+use xkairo64::host::file::load_program;
 
-struct Root;
+use crate::debugger::Debugger;
 
-impl Render for Root {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .size_full()
-            .justify_center()
-            .items_center()
-            .bg(rgb(0x1e1e1e))
-            .text_color(rgb(0xffffff))
-            .child("xKairo64")
+const USAGE: &str = "uso: xkairo64-gui <arquivo>";
+
+fn main() -> ExitCode {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let [path] = args.as_slice() else {
+        return fail(USAGE, 2);
+    };
+    // Os erros de carga saem antes de existir janela.
+    match load_program(Path::new(path)) {
+        Ok(program) => open(program),
+        Err(error) => fail(&error.to_string(), 1),
     }
 }
 
-fn main() {
-    application().run(|cx: &mut App| {
+fn fail(message: &str, code: u8) -> ExitCode {
+    let _ = writeln!(io::stderr(), "{message}");
+    ExitCode::from(code)
+}
+
+fn open(program: Vec<u8>) -> ExitCode {
+    application().run(move |cx: &mut App| {
         // Sem isto o processo continuaria vivo depois de a janela ser fechada.
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -40,8 +51,9 @@ fn main() {
             }),
             ..Default::default()
         };
-        cx.open_window(options, |_, cx| cx.new(|_| Root))
+        cx.open_window(options, |_, cx| cx.new(|_| Debugger::new(program)))
             .detach_and_log_err(cx);
         cx.activate(true);
     });
+    ExitCode::SUCCESS
 }
