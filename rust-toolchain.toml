@@ -1,0 +1,4 @@
+# A GPUI acompanha o stable mais recente do Rust; a versão fica fixa para o build se repetir.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
