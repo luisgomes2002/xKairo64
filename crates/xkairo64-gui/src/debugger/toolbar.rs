@@ -29,7 +29,7 @@ impl Debugger {
         let ready = *self.machine.status() == Status::Ready;
         let (status, color) = match self.machine.status() {
             Status::Ready => ("ready".to_string(), TEXT),
-            Status::Finished => ("finished".to_string(), TEXT),
+            Status::Finished { .. } => ("finished".to_string(), TEXT),
             Status::Failed(error) => (error.to_string(), FAILURE),
         };
         div()

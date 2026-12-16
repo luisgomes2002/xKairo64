@@ -10,6 +10,7 @@ use crate::interp::{Outcome, execute};
 pub use crate::loader::raw::LOAD_ADDRESS;
 use crate::loader::{Image, ImageKind};
 use crate::memory::Memory;
+use crate::syscall::{Effect, Output, dispatch};
 pub use listing::ListingLine;
 
 /// Impede que um laço sem fim trave o emulador.
@@ -20,7 +21,10 @@ pub const MAX_PROGRAM_SIZE: usize = 16 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     Ready,
-    Finished,
+    /// O programa terminou com este código de saída.
+    Finished {
+        code: u8,
+    },
     Failed(EmuError),
 }
 
@@ -37,6 +41,7 @@ pub struct Machine {
     image: Image,
     cpu: Cpu,
     memory: Memory,
+    output: Output,
     status: Status,
     executed: u64,
 }
@@ -46,6 +51,7 @@ impl Machine {
         Self {
             cpu: fresh_cpu(&image),
             memory: Memory::new(&image),
+            output: Output::default(),
             status: Status::Ready,
             executed: 0,
             image,
@@ -66,12 +72,10 @@ impl Machine {
         if self.status == Status::Ready {
             self.status = match self.execute_next() {
                 Ok(Outcome::Continue) => Status::Ready,
-                Ok(Outcome::Return) => Status::Finished,
-                // Nenhuma chamada é atendida ainda. O número vem em `X16`.
-                Ok(Outcome::Syscall) => Status::Failed(EmuError::UnknownSyscall {
-                    number: self.cpu.x(16),
-                    pc: self.cpu.pc.wrapping_sub(4),
-                }),
+                Ok(Outcome::Return) => Status::Finished {
+                    code: self.return_code(),
+                },
+                Ok(Outcome::Syscall) => self.serve_syscall(),
                 Err(error) => Status::Failed(error),
             };
         }
@@ -87,6 +91,7 @@ impl Machine {
     pub fn reset(&mut self) {
         self.cpu = fresh_cpu(&self.image);
         self.memory = Memory::new(&self.image);
+        self.output = Output::default();
         self.status = Status::Ready;
         self.executed = 0;
     }
@@ -107,6 +112,30 @@ impl Machine {
             let read = self.memory.read(address, &mut bytes);
             (address, read.ok().map(|()| u64::from_le_bytes(bytes)))
         })
+    }
+
+    /// O que o programa escreveu até agora.
+    pub fn output(&self) -> &Output {
+        &self.output
+    }
+
+    /// Quando o `main` de um Mach-O retorna, `W0` é o código de saída. Um `.bin` não tem
+    /// essa convenção: `X0` é o resultado, mostrado na lista de registradores.
+    fn return_code(&self) -> u8 {
+        match self.image.kind {
+            ImageKind::MachO => self.cpu.x(0) as u8,
+            ImageKind::Raw => 0,
+        }
+    }
+
+    fn serve_syscall(&mut self) -> Status {
+        // O `PC` já passou do `SVC`.
+        let pc = self.cpu.pc.wrapping_sub(4);
+        match dispatch(&mut self.cpu, &self.memory, &mut self.output, pc) {
+            Ok(Effect::Continue) => Status::Ready,
+            Ok(Effect::Exit(code)) => Status::Finished { code },
+            Err(error) => Status::Failed(error),
+        }
     }
 
     fn execute_next(&mut self) -> Result<Outcome, EmuError> {

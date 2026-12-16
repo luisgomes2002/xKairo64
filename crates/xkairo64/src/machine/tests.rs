@@ -25,7 +25,7 @@ fn failed(error: EmuError) -> Status {
 #[test]
 fn runs_sum() {
     let mut machine = machine(&SUM);
-    assert_eq!(*machine.run(), Status::Finished);
+    assert_eq!(*machine.run(), Status::Finished { code: 0 });
     assert_eq!(machine.cpu().x(0), 5);
 }
 
@@ -116,7 +116,7 @@ fn step_after_end_is_noop() {
     let mut machine = machine(&SUM);
     machine.run();
     let cpu = machine.cpu().clone();
-    assert_eq!(*machine.step(), Status::Finished);
+    assert_eq!(*machine.step(), Status::Finished { code: 0 });
     assert_eq!(*machine.cpu(), cpu);
 }
 
@@ -168,13 +168,13 @@ fn call_and_return_from_a_subroutine() {
         0xD280_0520, /* movz x0, #41 */
         0xD65F_03C0, /* ret */
     ]);
-    assert_eq!(*machine.run(), Status::Finished);
+    assert_eq!(*machine.run(), Status::Finished { code: 0 });
     assert_eq!(machine.cpu().x(0), 42);
 }
 
 fn finished(words: &[u32]) -> Machine {
     let mut machine = machine(words);
-    assert_eq!(*machine.run(), Status::Finished);
+    assert_eq!(*machine.run(), Status::Finished { code: 0 });
     machine
 }
 
@@ -330,7 +330,7 @@ fn reset_clears_the_stack() {
         0xD65F_03C0, /* ret */
     ]);
     machine.reset();
-    assert_eq!(*machine.run(), Status::Finished);
+    assert_eq!(*machine.run(), Status::Finished { code: 0 });
     assert_eq!(machine.cpu().x(1), 0);
 }
 
@@ -431,7 +431,7 @@ fn reset_restores_data() {
     });
     let mut machine = Machine::new(image);
     for _ in 0..2 {
-        assert_eq!(*machine.run(), Status::Finished);
+        assert_eq!(*machine.run(), Status::Finished { code: 0 });
         assert_eq!(machine.cpu().x(2), 7);
         machine.reset();
     }
@@ -450,4 +450,30 @@ fn unknown_system_call_is_reported() {
         error.to_string(),
         "unknown system call 999 at 0x0000000000010004"
     );
+}
+
+#[test]
+fn exit_finishes_with_its_code() {
+    let mut machine = machine(&[
+        0xD280_0060, /* movz x0, #3 */
+        0xD280_0030, /* movz x16, #1 */
+        0xD400_1001, /* svc #0x80 */
+    ]);
+    assert_eq!(*machine.run(), Status::Finished { code: 3 });
+}
+
+#[test]
+fn reset_clears_output() {
+    let mut machine = machine(&[
+        0x1000_0001, /* adr x1, . */
+        0xD280_0020, /* movz x0, #1 */
+        0xD280_0082, /* movz x2, #4 */
+        0xD280_0090, /* movz x16, #4 */
+        0xD400_1001, /* svc #0x80 */
+        0xD65F_03C0, /* ret */
+    ]);
+    assert_eq!(*machine.run(), Status::Finished { code: 0 });
+    assert_eq!(machine.output().chunks().len(), 1);
+    machine.reset();
+    assert!(machine.output().chunks().is_empty());
 }

@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use xkairo64::cpu::Cpu;
+use xkairo64::host::console::write_output;
 use xkairo64::loader::load_file;
 use xkairo64::machine::{Machine, Status};
 
@@ -21,11 +22,19 @@ fn main() -> ExitCode {
         Err(error) => return fail(&error.to_string(), 1),
     };
     let mut machine = Machine::new(image);
-    if let Status::Failed(error) = *machine.run() {
-        return fail(&error.to_string(), 1);
+    let status = *machine.run();
+    // O que o programa escreveu aparece mesmo quando ele falha depois.
+    if let Err(error) = write_output(machine.output()) {
+        return fail(&format!("cannot write output: {error}"), 1);
     }
+    let code = match status {
+        Status::Failed(error) => return fail(&error.to_string(), 1),
+        Status::Finished { code } => code,
+        // `run` só volta quando o programa termina ou falha.
+        Status::Ready => return fail("the program did not finish", 1),
+    };
     match print_registers(machine.cpu()) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => ExitCode::from(code),
         Err(error) => fail(&format!("cannot write output: {error}"), 1),
     }
 }

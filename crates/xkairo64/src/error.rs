@@ -13,6 +13,7 @@ pub enum EmuError {
     MisalignedSp { sp: u64, pc: u64 },
     Breakpoint { pc: u64 },
     UnknownSyscall { number: u64, pc: u64 },
+    OutputLimit { limit: usize, pc: u64 },
 }
 
 impl fmt::Display for EmuError {
@@ -43,6 +44,9 @@ impl fmt::Display for EmuError {
             EmuError::Breakpoint { pc } => write!(f, "breakpoint at 0x{pc:016x}"),
             EmuError::UnknownSyscall { number, pc } => {
                 write!(f, "unknown system call {number} at 0x{pc:016x}")
+            }
+            EmuError::OutputLimit { limit, pc } => {
+                write!(f, "output limit ({limit} bytes) exceeded at 0x{pc:016x}")
             }
             EmuError::MisalignedSp { sp, pc } => write!(
                 f,

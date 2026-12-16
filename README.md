@@ -23,6 +23,7 @@ The input file holds only the code and its constants, with no header. Execution 
 | Program | What it does | `X0` at the end |
 | --- | --- | --- |
 | `soma.bin` | adds 2 and 3 | 5 |
+| `write.bin` | writes `hello from ARM` and calls `exit` | 0 |
 | `sum.bin` | sums an array on the stack | 55 |
 | `fib.bin` | recursive `fib(15)` | 610 |
 | `text.bin` | copies and reverses a string | 419 |
@@ -35,9 +36,10 @@ The `-O0` files are the same C sources built without optimization.
 - Flags, conditional branches and conditional select.
 - Function calls and returns.
 - Loads and stores of 1, 2, 4 and 8 bytes, including register pairs and PC-relative (literal) loads.
-- `BRK`, which stops the program. `SVC #0x80`, the iOS system call, is decoded, but no call is served yet.
+- `BRK`, which stops the program. `SVC #0x80`, the iOS system call.
+- The system calls `write` (to standard output and standard error, up to 1 MiB in total) and `exit`, whose code becomes the emulator's exit code.
 
-Not supported yet: floating point and SIMD, atomics, system calls, writable global variables and Mach-O files (recognized and refused). An unsupported instruction stops the program with its address and bytes.
+Not supported yet: floating point and SIMD, atomics, other system calls, writable global variables and Mach-O files (recognized and refused). An unsupported instruction stops the program with its address and bytes.
 
 ## Memory
 
@@ -56,6 +58,7 @@ A loader turns the file into a list of segments, each with its own permissions; 
 | `interp/` | runs an `Instruction` on the CPU |
 | `memory/` | mapped regions and permissions |
 | `loader/` | file bytes to a loadable image |
+| `syscall/` | the system calls a program can make |
 | `machine/` | fetch, decode, execute loop and program listing |
 | `host/` | what talks to the operating system |
 

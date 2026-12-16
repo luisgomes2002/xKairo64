@@ -104,3 +104,45 @@ fn c_programs_match_the_native_result() {
         }
     }
 }
+
+fn program(name: &str) -> String {
+    format!("{}/../../tests/programs/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn write_goes_to_the_terminal_before_the_registers() {
+    let output = run(&[&program("write.bin")]);
+    assert_eq!(output.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(text.starts_with("hello from ARM\nX0  = "), "{text}");
+    assert_eq!(text.lines().count(), 34);
+}
+
+#[test]
+fn output_is_shown_before_a_failure() {
+    // ADR X1, . / MOVZ X0, #1 / MOVZ X2, #4 / MOVZ X16, #4 / SVC #0x80 / palavra inválida
+    let words: [u32; 6] = [
+        0x1000_0001,
+        0xD280_0020,
+        0xD280_0082,
+        0xD280_0090,
+        0xD400_1001,
+        0,
+    ];
+    let file = temp_file("fail-after-write", &words.map(u32::to_le_bytes).concat());
+    let output = run(&[&file.to_string_lossy()]);
+    fs::remove_file(&file).expect("apagar o arquivo de teste");
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, words[0].to_le_bytes());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unknown instruction"));
+}
+
+#[test]
+fn exit_code_reaches_the_shell() {
+    // MOVZ X0, #3 / MOVZ X16, #1 / SVC #0x80
+    let words: [u32; 3] = [0xD280_0060, 0xD280_0030, 0xD400_1001];
+    let file = temp_file("exit", &words.map(u32::to_le_bytes).concat());
+    let output = run(&[&file.to_string_lossy()]);
+    fs::remove_file(&file).expect("apagar o arquivo de teste");
+    assert_eq!(output.status.code(), Some(3));
+}

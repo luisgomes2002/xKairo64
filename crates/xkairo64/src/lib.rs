@@ -8,3 +8,4 @@ pub mod interp;
 pub mod loader;
 pub mod machine;
 pub mod memory;
+pub mod syscall;
