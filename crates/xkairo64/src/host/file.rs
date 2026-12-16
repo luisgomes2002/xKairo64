@@ -8,52 +8,41 @@ use std::path::{Path, PathBuf};
 use crate::machine::MAX_PROGRAM_SIZE;
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum LoadError {
+pub enum FileError {
     Read { path: PathBuf, reason: String },
     Empty { path: PathBuf },
     TooLarge { path: PathBuf },
-    BadSize { path: PathBuf, size: usize },
 }
 
-impl fmt::Display for LoadError {
+impl fmt::Display for FileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            LoadError::Read { path, reason } => {
+            FileError::Read { path, reason } => {
                 write!(f, "cannot read {}: {reason}", path.display())
             }
-            LoadError::Empty { path } => write!(f, "{}: empty file", path.display()),
-            LoadError::TooLarge { path } => {
+            FileError::Empty { path } => write!(f, "{}: empty file", path.display()),
+            FileError::TooLarge { path } => {
                 let path = path.display();
                 write!(f, "{path}: larger than {MAX_PROGRAM_SIZE} bytes")
-            }
-            LoadError::BadSize { path, size } => {
-                let path = path.display();
-                write!(f, "{path}: {size} bytes, not a multiple of 4")
             }
         }
     }
 }
 
-impl std::error::Error for LoadError {}
+impl std::error::Error for FileError {}
 
-/// Lê um programa e confere o tamanho.
-pub fn load_program(path: &Path) -> Result<Vec<u8>, LoadError> {
+/// Lê um arquivo de programa e confere o tamanho.
+pub fn read_program(path: &Path) -> Result<Vec<u8>, FileError> {
     let path_buf = || path.to_path_buf();
-    let bytes = read_capped(path).map_err(|error| LoadError::Read {
+    let bytes = read_capped(path).map_err(|error| FileError::Read {
         path: path_buf(),
         reason: error.to_string(),
     })?;
     if bytes.is_empty() {
-        return Err(LoadError::Empty { path: path_buf() });
+        return Err(FileError::Empty { path: path_buf() });
     }
     if bytes.len() > MAX_PROGRAM_SIZE {
-        return Err(LoadError::TooLarge { path: path_buf() });
-    }
-    if !bytes.len().is_multiple_of(4) {
-        return Err(LoadError::BadSize {
-            path: path_buf(),
-            size: bytes.len(),
-        });
+        return Err(FileError::TooLarge { path: path_buf() });
     }
     Ok(bytes)
 }
@@ -72,10 +61,10 @@ mod tests {
     use std::fs;
 
     // Cada teste usa o próprio arquivo, para não depender da ordem.
-    fn load(name: &str, contents: &[u8]) -> Result<Vec<u8>, LoadError> {
+    fn load(name: &str, contents: &[u8]) -> Result<Vec<u8>, FileError> {
         let file = std::env::temp_dir().join(format!("xkairo64-{}-{name}", std::process::id()));
         fs::write(&file, contents).expect("gravar o arquivo de teste");
-        let result = load_program(&file);
+        let result = read_program(&file);
         fs::remove_file(&file).expect("apagar o arquivo de teste");
         result
     }
@@ -93,24 +82,18 @@ mod tests {
 
     #[test]
     fn rejects_empty_file() {
-        assert!(matches!(load("empty", &[]), Err(LoadError::Empty { .. })));
-    }
-
-    #[test]
-    fn rejects_bad_size() {
-        let error = load("odd", &[1, 2, 3]);
-        assert!(matches!(error, Err(LoadError::BadSize { size: 3, .. })));
+        assert!(matches!(load("empty", &[]), Err(FileError::Empty { .. })));
     }
 
     #[test]
     fn rejects_too_large() {
         let error = load("large", &vec![0; MAX_PROGRAM_SIZE + 4]);
-        assert!(matches!(error, Err(LoadError::TooLarge { .. })));
+        assert!(matches!(error, Err(FileError::TooLarge { .. })));
     }
 
     #[test]
     fn reports_missing_file() {
-        let error = load_program(Path::new("nao-existe.bin"));
+        let error = read_program(Path::new("nao-existe.bin"));
         let message = error.err().map(|error| error.to_string());
         let expected = "cannot read nao-existe.bin: ";
         assert!(message.is_some_and(|message| message.starts_with(expected)));

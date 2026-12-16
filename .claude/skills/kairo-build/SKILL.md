@@ -30,6 +30,19 @@ Recuse começar se o plano não estiver aprovado.
 
 Tarefa grande e bem definida pode ir para o `kairo-implementer`, só se o Luis não quiser escrevê-la. Confira o resultado rodando os testes você mesmo.
 
+## Padrões de projeto em Rust
+A base é `enum` com `match`, como em `Instruction`: o compilador obriga a tratar cada variante. Use um padrão só quando ele resolve um problema que a tarefa tem; fora disso, código direto (AGENTS.md §2).
+
+| Padrão | Use quando | Não use quando |
+| --- | --- | --- |
+| Newtype | dois valores do mesmo tipo não podem ser trocados, como a posição no arquivo (`FileOffset`) e o endereço na memória emulada (`GuestAddress`) | não há com o que confundir o valor |
+| RAII (`Drop`) | um recurso precisa ser devolvido, como a memória executável do JIT em `host/` | `Vec`, `File` e afins já se liberam sozinhos |
+| Builder | montar algo com muitos campos, como os arquivos Mach-O de teste | um literal de struct resolve |
+| Typestate | o compilador deve garantir uma ordem, como gravar o código do JIT antes de executá-lo | o estado muda durante a execução, como o `Status` da `Machine`: use `enum` |
+| Factory | uma função escolhe o que criar, como `loader::load` | seria um trait ou tipo de fábrica sem segunda implementação |
+
+Onde estudar: o livro *Rust Design Patterns* e, sobre `Drop`, o cap. 15.3 do The Rust Book.
+
 ## Só isto para o build
 Algo destrutivo ou irreversível, dependência nova, ou um plano tão errado que todo caminho vira chute. No resto, decida, anote e siga.
 

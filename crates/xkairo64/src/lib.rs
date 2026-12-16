@@ -5,5 +5,8 @@ pub mod decode;
 pub mod error;
 pub mod host;
 pub mod interp;
+pub mod loader;
 pub mod machine;
 pub mod memory;
+pub mod report;
+pub mod syscall;

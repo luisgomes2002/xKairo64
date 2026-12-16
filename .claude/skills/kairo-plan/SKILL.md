@@ -39,6 +39,8 @@ Branch: feature/<slug>
 - [ ] commit `<escopo>: <mensagem>`
 ```
 
+Ao definir as interfaces, siga a tabela "Padrões de projeto em Rust" da skill `kairo-build`, e anote na tarefa o padrão que ela usar.
+
 Uma tarefa é a menor unidade com teste próprio. Nada de "tratar casos de borda". A última tarefa é sempre: os três checks do AGENTS.md §4, documentação e PR.
 
 Despache o `kairo-plan-checker` com os caminhos da spec e do plano. Responda o que já está decidido, resolva o que não muda o que será construído e pergunte ao Luis o resto, numa mensagem só.
