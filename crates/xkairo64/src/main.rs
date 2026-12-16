@@ -9,7 +9,7 @@ use xkairo64::cpu::Cpu;
 use xkairo64::host::file::load_program;
 use xkairo64::machine::{Machine, Status};
 
-const USAGE: &str = "uso: xkairo64 <arquivo>";
+const USAGE: &str = "usage: xkairo64 <file>";
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
@@ -26,7 +26,7 @@ fn main() -> ExitCode {
     }
     match print_registers(machine.cpu()) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => fail(&format!("não foi possível escrever a saída: {error}"), 1),
+        Err(error) => fail(&format!("cannot write output: {error}"), 1),
     }
 }
 

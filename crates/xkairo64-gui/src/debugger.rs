@@ -66,8 +66,8 @@ impl Debugger {
     fn toolbar(&self, cx: &mut Context<Self>) -> Div {
         let ready = *self.machine.status() == Status::Ready;
         let (status, color) = match self.machine.status() {
-            Status::Ready => ("pronto".to_string(), TEXT),
-            Status::Finished => ("terminado".to_string(), TEXT),
+            Status::Ready => ("ready".to_string(), TEXT),
+            Status::Finished => ("finished".to_string(), TEXT),
             Status::Failed(error) => (error.to_string(), FAILURE),
         };
         div()
@@ -75,7 +75,7 @@ impl Debugger {
             .gap_2()
             .items_center()
             .child(self.button(
-                "Passo",
+                "Step",
                 ready,
                 |machine| {
                     machine.step();
@@ -83,14 +83,14 @@ impl Debugger {
                 cx,
             ))
             .child(self.button(
-                "Executar",
+                "Run",
                 ready,
                 |machine| {
                     machine.run();
                 },
                 cx,
             ))
-            .child(self.button("Reiniciar", true, Machine::reset, cx))
+            .child(self.button("Reset", true, Machine::reset, cx))
             .child(div().pl_4().text_color(rgb(color)).child(status))
     }
 

@@ -19,16 +19,16 @@ impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             LoadError::Read { path, reason } => {
-                write!(f, "não foi possível ler {}: {reason}", path.display())
+                write!(f, "cannot read {}: {reason}", path.display())
             }
-            LoadError::Empty { path } => write!(f, "{}: arquivo vazio", path.display()),
+            LoadError::Empty { path } => write!(f, "{}: empty file", path.display()),
             LoadError::TooLarge { path } => {
                 let path = path.display();
-                write!(f, "{path}: maior que {MAX_PROGRAM_SIZE} bytes")
+                write!(f, "{path}: larger than {MAX_PROGRAM_SIZE} bytes")
             }
             LoadError::BadSize { path, size } => {
                 let path = path.display();
-                write!(f, "{path}: {size} bytes, não é múltiplo de 4")
+                write!(f, "{path}: {size} bytes, not a multiple of 4")
             }
         }
     }
@@ -112,7 +112,7 @@ mod tests {
     fn reports_missing_file() {
         let error = load_program(Path::new("nao-existe.bin"));
         let message = error.err().map(|error| error.to_string());
-        let expected = "não foi possível ler nao-existe.bin: ";
+        let expected = "cannot read nao-existe.bin: ";
         assert!(message.is_some_and(|message| message.starts_with(expected)));
     }
 }
