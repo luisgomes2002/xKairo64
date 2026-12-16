@@ -16,7 +16,13 @@ Terminal, printing the registers at the end:
 cargo run -p xkairo64 -- tests/programs/fib.bin
 ```
 
-The input file holds only the code and its constants, with no header. Execution starts at its first byte and ends when the program returns; the result is in `X0`.
+A `.bin` file holds only the code and its constants, with no header. Execution starts at its first byte and ends when the program returns; the result is in `X0`.
+
+A Mach-O file is an iOS arm64 executable with no dynamic libraries. It prints only what the program writes, and the emulator exits with the program's exit code:
+
+```bash
+cargo run -p xkairo64 -- tests/programs/hello.macho
+```
 
 ## Test programs
 
@@ -27,6 +33,11 @@ The input file holds only the code and its constants, with no header. Execution 
 | `sum.bin` | sums an array on the stack | 55 |
 | `fib.bin` | recursive `fib(15)` | 610 |
 | `text.bin` | copies and reverses a string | 419 |
+
+| iOS executable | What it does | Exit code |
+| --- | --- | --- |
+| `hello.macho` | writes `hello, iOS` and returns from `main` | 0 |
+| `globals.macho` | global variables, pointer tables, `write` errors and `exit` | 7 |
 
 The `-O0` files are the same C sources built without optimization.
 
@@ -39,7 +50,7 @@ The `-O0` files are the same C sources built without optimization.
 - `BRK`, which stops the program. `SVC #0x80`, the iOS system call.
 - The system calls `write` (to standard output and standard error, up to 1 MiB in total) and `exit`, whose code becomes the emulator's exit code.
 
-Not supported yet: floating point and SIMD, atomics, other system calls, and most of Mach-O. Static arm64 Mach-O executables load, including their pointer fixups (chained fixups, rebase only). An unsupported instruction stops the program with its address and bytes.
+Not supported yet: floating point and SIMD, atomics, other system calls, and Mach-O beyond static arm64 executables with chained fixups (rebase only). An unsupported instruction stops the program with its address and bytes.
 
 ## Memory
 
@@ -82,3 +93,5 @@ The test programs are committed already built. To rebuild them from the `.s` and
 ```bash
 sh tests/programs/build.sh
 ```
+
+The iOS programs are built with Debian's `clang` and `ld64.lld`, without any Apple SDK.

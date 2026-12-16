@@ -15,6 +15,11 @@ pub fn write_output(output: &Output) -> io::Result<()> {
     Ok(())
 }
 
+/// Texto do próprio emulador, na saída padrão.
+pub fn write_text(text: &str) -> io::Result<()> {
+    write_all(&mut io::stdout().lock(), text.as_bytes())
+}
+
 // Descarrega a cada trecho para a ordem entre as duas saídas se manter.
 fn write_all(out: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
     out.write_all(bytes)?;

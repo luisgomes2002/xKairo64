@@ -146,3 +146,41 @@ fn exit_code_reaches_the_shell() {
     fs::remove_file(&file).expect("apagar o arquivo de teste");
     assert_eq!(output.status.code(), Some(3));
 }
+
+/// Os executáveis iOS dão a mesma saída e o mesmo código que o C compilado para Linux.
+#[test]
+fn ios_programs_match_the_native_result() {
+    let hello = ("hello", "hello, iOS\n", "", 0);
+    let globals = (
+        "globals",
+        "constant table\nwritable table\n",
+        "to stderr\n",
+        7,
+    );
+    for (name, out, err, code) in [hello, globals] {
+        for level in ["", "-O0"] {
+            let output = run(&[&program(&format!("{name}{level}.macho"))]);
+            // Um Mach-O não mostra os registradores: só o que o programa escreveu.
+            assert_eq!(
+                String::from_utf8_lossy(&output.stdout),
+                out,
+                "{name}{level}"
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&output.stderr),
+                err,
+                "{name}{level}"
+            );
+            assert_eq!(output.status.code(), Some(code), "{name}{level}");
+        }
+    }
+}
+
+#[test]
+fn truncated_macho_is_reported() {
+    let file = temp_file("truncated.macho", &[0xCF, 0xFA, 0xED, 0xFE, 0, 0, 0, 0]);
+    let path = file.to_string_lossy().into_owned();
+    let error = run_failing(&path);
+    fs::remove_file(&file).expect("apagar o arquivo de teste");
+    assert!(error.contains(&path), "{error}");
+}

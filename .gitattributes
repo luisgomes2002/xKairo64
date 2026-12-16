@@ -1,3 +1,4 @@
 # Scripts e programas de teste não podem ter os bytes convertidos no checkout.
 *.sh text eol=lf
 *.bin binary
+*.macho binary

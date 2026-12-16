@@ -1,14 +1,14 @@
-//! Versão de terminal: roda um programa até o fim e mostra os registradores.
+//! Versão de terminal: roda um programa até o fim. De um `.bin` mostra os registradores.
 
 use std::ffi::OsString;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use xkairo64::cpu::Cpu;
-use xkairo64::host::console::write_output;
-use xkairo64::loader::load_file;
+use xkairo64::host::console::{write_output, write_text};
+use xkairo64::loader::{ImageKind, load_file};
 use xkairo64::machine::{Machine, Status};
+use xkairo64::report;
 
 const USAGE: &str = "usage: xkairo64 <file>";
 
@@ -33,24 +33,17 @@ fn main() -> ExitCode {
         // `run` só volta quando o programa termina ou falha.
         Status::Ready => return fail("the program did not finish", 1),
     };
-    match print_registers(machine.cpu()) {
-        Ok(()) => ExitCode::from(code),
-        Err(error) => fail(&format!("cannot write output: {error}"), 1),
+    // Um Mach-O mostra só o que escreveu, como no sistema de verdade.
+    if machine.kind() == ImageKind::Raw
+        && let Err(error) = write_text(&report::registers(machine.cpu()))
+    {
+        return fail(&format!("cannot write output: {error}"), 1);
     }
+    ExitCode::from(code)
 }
 
 fn fail(message: &str, code: u8) -> ExitCode {
     // `eprintln!` entraria em pânico se a saída de erro estivesse fechada.
     let _ = writeln!(io::stderr(), "{message}");
     ExitCode::from(code)
-}
-
-fn print_registers(cpu: &Cpu) -> io::Result<()> {
-    let mut out = io::stdout().lock();
-    for index in 0..31 {
-        let name = format!("X{index}");
-        writeln!(out, "{name:<3} = 0x{:016x}", cpu.x(index))?;
-    }
-    writeln!(out, "SP  = 0x{:016x}", cpu.sp)?;
-    writeln!(out, "PC  = 0x{:016x}", cpu.pc)
 }
