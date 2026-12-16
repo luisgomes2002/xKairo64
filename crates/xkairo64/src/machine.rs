@@ -267,4 +267,18 @@ mod tests {
             "instruction limit (1000000) reached at 0x0000000000010000"
         );
     }
+
+    #[test]
+    fn call_and_return_from_a_subroutine() {
+        let mut machine = machine(&[
+            0xAA1E_03F3, /* mov x19, x30 */
+            0x9400_0003, /* bl .+12 */
+            0x9100_0400, /* add x0, x0, #1 */
+            0xD65F_0260, /* ret x19 */
+            0xD280_0520, /* movz x0, #41 */
+            0xD65F_03C0, /* ret */
+        ]);
+        assert_eq!(*machine.run(), Status::Finished);
+        assert_eq!(machine.cpu().x(0), 42);
+    }
 }

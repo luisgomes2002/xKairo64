@@ -53,8 +53,6 @@ fn rejects_reserved_and_unknown() {
         0x52C0_0000, // MOVZ W com deslocamento 32 (reservado)
         0x8BC0_0000, // ADD com deslocamento de tipo 3 (reservado)
         0x0B00_8000, // ADD W deslocado em 32 (reservado)
-        0x9400_0000, // BL
-        0xD61F_0000, // BR X0
     ];
     for word in words {
         assert_eq!(decode(word), None, "{word:#010x}");
@@ -214,5 +212,15 @@ fn decodes_multiply_and_divide() {
         (0x9BC2_7C20 /* umulh x0, x1, x2 */, "UMULH X0, X1, X2"),
         (0x9AC2_0C20 /* sdiv x0, x1, x2 */, "SDIV X0, X1, X2"),
         (0x1AC2_0820 /* udiv w0, w1, w2 */, "UDIV W0, W1, W2"),
+    ]);
+}
+
+#[test]
+fn decodes_calls() {
+    assert_texts(&[
+        (0x9400_0002 /* bl .+8 */, "BL +8"),
+        (0x97FF_FFFF /* bl .-4 */, "BL -4"),
+        (0xD61F_00A0 /* br x5 */, "BR X5"),
+        (0xD63F_03C0 /* blr x30 */, "BLR X30"),
     ]);
 }

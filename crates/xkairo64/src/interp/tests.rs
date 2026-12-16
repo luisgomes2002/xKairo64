@@ -406,3 +406,26 @@ fn divide() {
         4
     );
 }
+
+#[test]
+fn calls_save_the_return_address() {
+    let mut cpu = Cpu::new(0x10000);
+    run(&mut cpu, 0x9400_0002 /* bl .+8 */);
+    assert_eq!((cpu.x(30), cpu.pc), (0x10004, 0x10008));
+
+    // `BLR X30` usa o valor antigo como destino, antes de escrever o retorno.
+    cpu.set_x(30, Width::X, 0x20000);
+    run(&mut cpu, 0xD63F_03C0 /* blr x30 */);
+    assert_eq!((cpu.x(30), cpu.pc), (0x1000C, 0x20000));
+
+    cpu.set_x(5, Width::X, 0x10040);
+    run(&mut cpu, 0xD61F_00A0 /* br x5 */);
+    assert_eq!((cpu.x(30), cpu.pc), (0x1000C, 0x10040));
+
+    // Só o `RET` encerra o programa.
+    cpu.set_x(5, Width::X, RETURN_ADDRESS);
+    assert_eq!(
+        run(&mut cpu, 0xD61F_00A0 /* br x5 */),
+        Some(Outcome::Continue)
+    );
+}

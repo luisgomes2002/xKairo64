@@ -3,7 +3,7 @@
 mod alu;
 
 use crate::cpu::{Cpu, RETURN_ADDRESS};
-use crate::decode::Instruction;
+use crate::decode::{Instruction, Width};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -104,6 +104,16 @@ pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
             if (cpu.x(rt) >> bit & 1 == 1) == nonzero {
                 next = pc.wrapping_add_signed(offset);
             }
+        }
+        Instruction::Bl { offset } => {
+            next = pc.wrapping_add_signed(offset);
+            cpu.set_x(30, Width::X, pc.wrapping_add(4));
+        }
+        Instruction::Br { rn } => next = cpu.x(rn),
+        Instruction::Blr { rn } => {
+            // O destino é lido antes: `rn` pode ser o próprio `X30`.
+            next = cpu.x(rn);
+            cpu.set_x(30, Width::X, pc.wrapping_add(4));
         }
         Instruction::Ret { rn } => {
             next = cpu.x(rn);

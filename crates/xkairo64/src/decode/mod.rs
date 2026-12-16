@@ -252,6 +252,16 @@ pub enum Instruction {
     Ret {
         rn: u8,
     },
+    /// Chamada: guarda o retorno em `X30`.
+    Bl {
+        offset: i64,
+    },
+    Br {
+        rn: u8,
+    },
+    Blr {
+        rn: u8,
+    },
 }
 
 /// `None` quando a palavra não é uma das instruções suportadas.

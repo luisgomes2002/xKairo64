@@ -306,6 +306,9 @@ impl fmt::Display for Instruction {
                     name(width, rt, Reg31::Zero)
                 )
             }
+            Instruction::Bl { offset } => write!(f, "BL {offset:+}"),
+            Instruction::Br { rn } => write!(f, "BR {}", name(Width::X, rn, Reg31::Zero)),
+            Instruction::Blr { rn } => write!(f, "BLR {}", name(Width::X, rn, Reg31::Zero)),
             Instruction::Ret { rn: 30 } => f.write_str("RET"),
             Instruction::Ret { rn } => write!(f, "RET {}", name(Width::X, rn, Reg31::Zero)),
         }

@@ -8,6 +8,21 @@ pub(super) fn decode(word: u32) -> Option<Instruction> {
             offset: signed(field(word, 0, 26), 26) * 4,
         });
     }
+    if word & 0xFC00_0000 == 0x9400_0000 {
+        return Some(Instruction::Bl {
+            offset: signed(field(word, 0, 26), 26) * 4,
+        });
+    }
+    if word & 0xFFFF_FC1F == 0xD61F_0000 {
+        return Some(Instruction::Br {
+            rn: register(word, 5),
+        });
+    }
+    if word & 0xFFFF_FC1F == 0xD63F_0000 {
+        return Some(Instruction::Blr {
+            rn: register(word, 5),
+        });
+    }
     if word & 0xFF00_0010 == 0x5400_0000 {
         return Some(Instruction::BCond {
             cond: Cond::from_code(field(word, 0, 4)),
