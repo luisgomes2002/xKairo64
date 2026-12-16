@@ -1,6 +1,15 @@
 # xKairo64
 
-An iOS emulator under construction, written in Rust, for Windows. Today it runs ARM64 code produced by a C compiler, as long as it needs no operating system: loops, function calls, the stack and integer math. **It does not run apps yet.**
+An iOS emulator under construction, written in Rust, for Windows. Today it runs small command-line programs compiled from C for iOS arm64, with no dynamic libraries: loops, function calls, the stack, integer math, writing text and exiting. **It does not run apps yet.**
+
+## Versions
+
+| Version | What it brought |
+| --- | --- |
+| 0.1.0 | a few arm64 instructions interpreted, in the terminal and in a debugger window |
+| 0.2.0 | C programs, memory and stack, system calls `write` and `exit`, static Mach-O executables |
+
+`1.0.0` will mean iPhone apps running properly. `cargo run -p xkairo64 -- --version` prints the current version.
 
 ## Running
 
@@ -60,6 +69,8 @@ A loader turns the file into a list of segments, each with its own permissions; 
 | --- | --- | --- |
 | Program | from `0x10000` | read only |
 | Stack, 1 MiB | `0x7FF00000` to `0x80000000` | read and write |
+
+A Mach-O file asks for its own segments, which must fit between `0x100000000` and `0x110000000`. Nothing is mapped for `__PAGEZERO`, `__DATA_CONST` ends up read only, and the 1 MiB stack ends at `0x170000000`.
 
 ## Code layout
 

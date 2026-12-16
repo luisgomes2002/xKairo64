@@ -184,3 +184,10 @@ fn truncated_macho_is_reported() {
     fs::remove_file(&file).expect("apagar o arquivo de teste");
     assert!(error.contains(&path), "{error}");
 }
+
+#[test]
+fn version_is_shown() {
+    let output = run(&["--version"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "xkairo64 0.2.0\n");
+}

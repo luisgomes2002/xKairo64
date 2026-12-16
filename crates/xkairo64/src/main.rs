@@ -10,13 +10,20 @@ use xkairo64::loader::{ImageKind, load_file};
 use xkairo64::machine::{Machine, Status};
 use xkairo64::report;
 
-const USAGE: &str = "usage: xkairo64 <file>";
+const USAGE: &str = "usage: xkairo64 <file> | --version";
+const VERSION: &str = concat!("xkairo64 ", env!("CARGO_PKG_VERSION"), "\n");
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let [path] = args.as_slice() else {
         return fail(USAGE, 2);
     };
+    if path == "--version" {
+        return match write_text(VERSION) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => fail(&format!("cannot write output: {error}"), 1),
+        };
+    }
     let image = match load_file(Path::new(path)) {
         Ok(image) => image,
         Err(error) => return fail(&error.to_string(), 1),

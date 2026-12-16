@@ -53,6 +53,7 @@ cargo test
 
 ## 5. Git
 
+- Versão `x.y.z` no `Cargo.toml` da raiz. Sobe por conjunto de mudanças, não a cada PR: uma etapa entregue sobe o `y`, um pacote de correções sobe o `z`. A `1.0.0` é quando o iPhone funcionar perfeitamente, e quem decide é o Luis. A tabela do `README.md` diz o que cada versão trouxe.
 - Branches `feature/<slug>`, `fix/<slug>` ou `chore/<slug>`, a partir de `main`. Nunca commitar direto em `main`, nunca force-push.
 - Commit e push só quando o Luis pedir ou quando uma etapa do fluxo mandar commitar na própria branch. Push só a pedido. **Quem faz o merge é o Luis.**
 

@@ -46,7 +46,7 @@ fn open(image: Image) -> ExitCode {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some("xKairo64".into()),
+                title: Some(concat!("xKairo64 ", env!("CARGO_PKG_VERSION")).into()),
                 ..Default::default()
             }),
             ..Default::default()
