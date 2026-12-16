@@ -4,7 +4,7 @@ An iOS emulator under construction, written in Rust, for Windows. Today it runs 
 
 ## Running
 
-Debugger window, showing the program, the registers, the flags, the top of the stack and the Step, Run and Reset buttons:
+Debugger window, showing the program, its output (standard error in another colour), the registers, the flags, the top of the stack and the Step, Run and Reset buttons. It opens `.bin` and Mach-O files:
 
 ```bash
 cargo run -p xkairo64-gui -- tests/programs/fib.bin

@@ -1,13 +1,14 @@
 //! A tela de depuração: junta os painéis e aplica os comandos à máquina.
 
+mod output;
 mod program;
 mod registers;
 mod theme;
 mod toolbar;
 
 use gpui::{
-    Context, Div, ScrollStrategy, UniformListScrollHandle, Window, div, prelude::*, px, rgb,
-    uniform_list,
+    Context, Div, ScrollHandle, ScrollStrategy, UniformListScrollHandle, Window, div, prelude::*,
+    px, rgb, uniform_list,
 };
 use xkairo64::loader::Image;
 use xkairo64::machine::Machine;
@@ -17,22 +18,32 @@ use theme::{BACKGROUND, PANEL, TEXT};
 pub struct Debugger {
     machine: Machine,
     scroll: UniformListScrollHandle,
+    output_scroll: ScrollHandle,
 }
 
 impl Debugger {
     pub fn new(image: Image) -> Self {
-        Self {
+        let debugger = Self {
             machine: Machine::new(image),
             scroll: UniformListScrollHandle::new(),
+            output_scroll: ScrollHandle::new(),
+        };
+        // Num Mach-O a entrada pode não ser a primeira instrução.
+        debugger.show_current();
+        debugger
+    }
+
+    fn show_current(&self) {
+        if let Some(index) = self.current_index() {
+            self.scroll.scroll_to_item(index, ScrollStrategy::Center);
         }
     }
 
     /// Aplica um comando à máquina e redesenha, com a instrução atual à vista.
     fn command(&mut self, action: fn(&mut Machine), cx: &mut Context<Self>) {
         action(&mut self.machine);
-        if let Some(index) = self.current_index() {
-            self.scroll.scroll_to_item(index, ScrollStrategy::Center);
-        }
+        self.show_current();
+        self.output_scroll.scroll_to_bottom();
         cx.notify();
     }
 
@@ -74,7 +85,16 @@ impl Render for Debugger {
                     .flex_1()
                     .min_h_0()
                     .gap_3()
-                    .child(panel().flex_1().min_w_0().child(program))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap_3()
+                            .child(panel().flex_1().min_h_0().child(program))
+                            .child(self.output_panel()),
+                    )
                     .child(
                         div()
                             .flex()

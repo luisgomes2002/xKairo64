@@ -1,6 +1,7 @@
 //! Os botões de controle e a linha de estado.
 
 use gpui::{ClickEvent, Context, Div, Stateful, div, prelude::*, rgb};
+use xkairo64::loader::ImageKind;
 use xkairo64::machine::{Machine, Status};
 
 use super::Debugger;
@@ -29,7 +30,14 @@ impl Debugger {
         let ready = *self.machine.status() == Status::Ready;
         let (status, color) = match self.machine.status() {
             Status::Ready => ("ready".to_string(), TEXT),
-            Status::Finished { .. } => ("finished".to_string(), TEXT),
+            Status::Finished { code } => {
+                // Um `.bin` não tem código de saída: o resultado está em `X0`.
+                let text = match self.machine.kind() {
+                    ImageKind::MachO => format!("finished (exit code {code})"),
+                    ImageKind::Raw => "finished".to_string(),
+                };
+                (text, TEXT)
+            }
             Status::Failed(error) => (error.to_string(), FAILURE),
         };
         div()
