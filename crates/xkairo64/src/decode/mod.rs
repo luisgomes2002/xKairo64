@@ -4,6 +4,7 @@ pub mod bitmask;
 mod branch;
 mod data;
 mod display;
+mod memory;
 
 use crate::cpu::Flags;
 use bitmask::decode_bit_mask;
@@ -61,6 +62,30 @@ pub enum LogicOp {
     Orr,
     Eor,
     Ands,
+}
+
+/// Como o endereço de um acesso à memória é formado a partir da base `rn`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Address {
+    /// Deslocamento de `LDR`/`STR`.
+    Offset(i64),
+    /// Deslocamento de `LDUR`/`STUR`.
+    Unscaled(i64),
+    PreIndex(i64),
+    PostIndex(i64),
+    Register {
+        rm: u8,
+        extend: Extend,
+        amount: u8,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Access {
+    Load,
+    /// Carga que estende o sinal até a largura dada.
+    LoadSigned(Width),
+    Store,
 }
 
 /// O segundo operando de uma instrução de dados.
@@ -222,6 +247,23 @@ pub enum Instruction {
         rn: u8,
         rm: u8,
     },
+    /// `size` é 1, 2, 4 ou 8 bytes.
+    LoadStore {
+        access: Access,
+        size: u8,
+        rt: u8,
+        rn: u8,
+        address: Address,
+    },
+    /// `LDP` e `STP`; `size` é o de cada registrador: 4 ou 8.
+    Pair {
+        access: Access,
+        size: u8,
+        rt: u8,
+        rt2: u8,
+        rn: u8,
+        address: Address,
+    },
     CondSelect {
         kind: SelectKind,
         width: Width,
@@ -266,7 +308,9 @@ pub enum Instruction {
 
 /// `None` quando a palavra não é uma das instruções suportadas.
 pub fn decode(word: u32) -> Option<Instruction> {
-    data::decode(word).or_else(|| branch::decode(word))
+    data::decode(word)
+        .or_else(|| branch::decode(word))
+        .or_else(|| memory::decode(word))
 }
 
 fn register(word: u32, low_bit: u32) -> u8 {

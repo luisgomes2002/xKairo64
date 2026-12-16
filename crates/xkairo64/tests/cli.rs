@@ -53,7 +53,7 @@ fn prints_registers_of_the_sum() {
     assert_eq!(lines[0], "X0  = 0x0000000000000005");
     assert_eq!(lines[1], "X1  = 0x0000000000000003");
     assert_eq!(lines[30], "X30 = 0xfffffffffffffff0");
-    assert_eq!(lines[31], "SP  = 0x0000000000000000");
+    assert_eq!(lines[31], "SP  = 0x0000000080000000");
     assert_eq!(lines[32], "PC  = 0xfffffffffffffff0");
 }
 

@@ -1,9 +1,11 @@
 use super::*;
 use crate::cpu::{Cpu, Flags, RETURN_ADDRESS};
 use crate::decode::{Cond, Width, decode};
+use crate::memory::Memory;
 
 fn run(cpu: &mut Cpu, word: u32) -> Option<Outcome> {
-    decode(word).map(|instruction| execute(cpu, instruction))
+    let mut memory = Memory::new(0x10000, Vec::new());
+    decode(word).and_then(|instruction| execute(cpu, &mut memory, instruction).ok())
 }
 
 #[test]

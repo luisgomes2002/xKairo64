@@ -1,9 +1,12 @@
 //! Interpretador: executa uma `Instruction` sobre a `Cpu`. É a referência para o futuro JIT.
 
 mod alu;
+mod memory;
 
 use crate::cpu::{Cpu, RETURN_ADDRESS};
 use crate::decode::{Instruction, Width};
+use crate::error::EmuError;
+use crate::memory::Memory;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -13,7 +16,11 @@ pub enum Outcome {
 }
 
 /// Executa uma instrução e atualiza o `PC`.
-pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
+pub fn execute(
+    cpu: &mut Cpu,
+    memory: &mut Memory,
+    instruction: Instruction,
+) -> Result<Outcome, EmuError> {
     let pc = cpu.pc;
     let mut next = pc.wrapping_add(4);
     let mut outcome = Outcome::Continue;
@@ -68,6 +75,21 @@ pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
             rn,
             rm,
         } => alu::divide(cpu, signed, width, [rd, rn, rm]),
+        Instruction::LoadStore {
+            access,
+            size,
+            rt,
+            rn,
+            address,
+        } => memory::load_store(cpu, memory, access, size, &[rt], rn, address)?,
+        Instruction::Pair {
+            access,
+            size,
+            rt,
+            rt2,
+            rn,
+            address,
+        } => memory::load_store(cpu, memory, access, size, &[rt, rt2], rn, address)?,
         Instruction::CondSelect {
             kind,
             width,
@@ -123,7 +145,7 @@ pub fn execute(cpu: &mut Cpu, instruction: Instruction) -> Outcome {
         }
     }
     cpu.pc = next;
-    outcome
+    Ok(outcome)
 }
 
 #[cfg(test)]
