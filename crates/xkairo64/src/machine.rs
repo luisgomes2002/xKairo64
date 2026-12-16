@@ -87,6 +87,16 @@ impl Machine {
         &self.status
     }
 
+    /// As 8 palavras de 8 bytes a partir do `SP`; `None` onde não há memória.
+    pub fn stack_words(&self) -> [(u64, Option<u64>); 8] {
+        std::array::from_fn(|index| {
+            let address = self.cpu.sp.wrapping_add(8 * index as u64);
+            let mut bytes = [0; 8];
+            let read = self.memory.read(address, &mut bytes);
+            (address, read.ok().map(|()| u64::from_le_bytes(bytes)))
+        })
+    }
+
     /// Quantas instruções o programa tem.
     pub fn instruction_count(&self) -> usize {
         self.memory.len() / 4
@@ -510,5 +520,25 @@ mod tests {
             cpu.sp = STACK_TOP - (random() & 0x70);
             let _ = execute(&mut cpu, &mut memory, instruction);
         }
+    }
+
+    #[test]
+    fn stack_words_start_at_the_sp() {
+        let mut machine = machine(&[
+            0xD280_00A0, /* movz x0, #5 */
+            0xF81F_0FE0, /* str x0, [sp, #-16]! */
+            0xD65F_03C0, /* ret */
+        ]);
+        assert!(
+            machine
+                .stack_words()
+                .iter()
+                .all(|(_, value)| value.is_none())
+        );
+        machine.run();
+        let words = machine.stack_words();
+        assert_eq!(words[0], (STACK_TOP - 16, Some(5)));
+        assert_eq!(words[1], (STACK_TOP - 8, Some(0)));
+        assert_eq!(words[2], (STACK_TOP, None));
     }
 }

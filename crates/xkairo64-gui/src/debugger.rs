@@ -102,6 +102,22 @@ impl Debugger {
             .collect()
     }
 
+    fn flags_and_stack(&self) -> Div {
+        let flags = self.machine.cpu().flags;
+        let [n, z, c, v] = [flags.n, flags.z, flags.c, flags.v].map(u8::from);
+        let words = self.machine.stack_words().map(|(address, value)| {
+            let value = value.map_or_else(|| "-".to_string(), |value| format!("{value:016x}"));
+            SharedString::from(format!("{address:08x}  {value}"))
+        });
+        panel()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(format!("N {n}   Z {z}   C {c}   V {v}"))
+            .child(div().text_color(rgb(DIM)).child("Stack"))
+            .child(div().flex().flex_col().children(words))
+    }
+
     fn registers(&self) -> Div {
         let cpu = self.machine.cpu();
         let mut values: Vec<(String, u64)> = (0..31)
@@ -167,7 +183,14 @@ impl Render for Debugger {
                     .min_h_0()
                     .gap_3()
                     .child(panel().flex_1().min_w_0().child(program))
-                    .child(self.registers()),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_3()
+                            .child(self.registers())
+                            .child(self.flags_and_stack()),
+                    ),
             )
     }
 }

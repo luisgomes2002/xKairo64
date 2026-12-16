@@ -42,7 +42,7 @@ fn open(program: Vec<u8>) -> ExitCode {
         })
         .detach();
 
-        let bounds = Bounds::centered(None, size(px(900.), px(700.)), cx);
+        let bounds = Bounds::centered(None, size(px(900.), px(800.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
